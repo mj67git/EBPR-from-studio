@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نمونهٔ فرم ضمیمه</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#17365D;--blue:#315B89;--app:#F5F7FA;--border:#E2E8F0;--muted:#475569;--b50:#EEF3F9;--b100:#DCE6F2;--amber50:#FFF7E6;--amber:#8A5A0C}
+*{box-sizing:border-box}
+body{margin:0;font-family:Vazirmatn,system-ui,sans-serif;background:var(--app);color:#0F172A;font-size:14px}
+.top{background:#0F172A;color:#E2E8F0;padding:10px 16px;font-size:13px}
+.top b{color:#fff}
+.wrap{display:flex;gap:20px;padding:20px;align-items:flex-start;flex-wrap:wrap}
+h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
+/* ---------- editor panel ---------- */
+.panel{background:#fff;border:1px solid var(--border);border-radius:12px;width:520px;max-width:100%;padding:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.tabs span{padding:9px 10px;color:#475569;font-weight:600;font-size:13px;position:relative}
+.tabs .on{color:var(--navy)}
+.tabs .on:after{content:'';position:absolute;inset-inline:8px;bottom:-1px;height:2px;background:var(--navy);border-radius:2px}
+.tabs .new{background:var(--b50);border-radius:6px 6px 0 0}
+.note{background:var(--amber50);border:1px solid #F3D9A4;color:var(--amber);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:12px;line-height:1.7}
+.form-card{border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+.form-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);background:#F8FAFC;border-radius:10px 10px 0 0}
+.form-head .t{flex:1;font-weight:700;font-size:13px}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--b100);background:var(--b50);color:var(--navy);white-space:nowrap}
+.body{padding:12px;display:grid;gap:10px}
+label{font-size:12px;font-weight:600;color:#334155;display:grid;gap:4px}
+input,select{font:inherit;font-size:13px;height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:0 10px;background:#fff}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{font:inherit;font-size:12.5px;font-weight:600;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.grid-ed{border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:12px}
+.grid-ed table{width:100%;border-collapse:collapse}
+.grid-ed td{border:1px solid #E2E8F0;padding:5px 6px;vertical-align:middle}
+.grid-ed td.h{background:#F1F5F9;font-weight:700;text-align:center}
+.grid-ed td.sec{background:var(--b50);font-weight:700;text-align:center;color:var(--navy)}
+.grid-ed td.sel{outline:2px solid var(--blue);outline-offset:-2px;background:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid var(--border);background:#F8FAFC}
+.tools .btn{height:28px;font-size:11.5px;padding:0 8px}
+.collapsed .form-head{border-bottom:0;border-radius:10px}
+.muted{color:var(--muted);font-size:12px}
+.review{background:#fff;border:1px solid var(--border);border-radius:12px;width:520px;max-width:100%;padding:14px;margin-top:20px}
+.review li{margin:6px 0;line-height:1.7;font-size:13px}
+.lvl{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--b50);color:var(--navy);border:1px solid var(--b100);margin-left:6px}
+/* ---------- A4 page ---------- */
+.a4{width:210mm;min-height:297mm;background:#fff;box-shadow:0 4px 20px -2px rgb(15 23 42/.12),0 0 1px 1px rgb(15 23 42/.08);padding:8mm 10mm;font-family:"Times New Roman",Vazirmatn,serif;color:#000;display:flex;flex-direction:column}
+.gmp{display:grid;grid-template-columns:52mm 1fr 34mm;border:1px solid #000;font-size:10.5px}
+.gmp>div{padding:4px 6px}
+.gmp .meta{border-left:1px solid #000}
+.gmp .logo{display:grid;place-items:center;font-weight:800;color:#3b5f8f;font-size:20px;font-family:Vazirmatn}
+.gmp .mid{border-left:1px solid #000;text-align:center;display:grid;grid-template-rows:1fr 1fr}
+.gmp .mid div:first-child{border-bottom:1px solid #000;padding-bottom:3px}
+.gmp .meta{line-height:1.9}
+table.f{width:100%;border-collapse:collapse;margin-top:6mm;font-size:10.5px;font-family:Vazirmatn}
+table.f td,table.f th{border:1px solid #000;padding:4px 5px}
+table.f th{font-weight:700}
+table.f .title{text-align:center;font-weight:700;font-size:11.5px;padding:7px}
+table.f .sec td{text-align:center;font-weight:700;padding:8px}
+table.f .n{width:8mm;text-align:center}
+table.f .d{height:10mm}
+table.f .date{width:14mm;text-align:center;color:#444}
+table.f .res{width:30mm}
+table.f .rem{width:38mm}
+.sign{display:grid;grid-template-columns:1fr 1fr;border:1px solid #000;border-top:0;font-family:Vazirmatn;font-size:10.5px;height:22mm}
+.sign div{padding:5px 7px;display:flex;flex-direction:column;justify-content:space-between}
+.sign div:first-child{border-left:1px solid #000}
+.foot{margin-top:auto;font-size:9px;display:flex;justify-content:space-between;padding-top:4mm;font-family:Vazirmatn}
+.wm{position:relative}
+.callout{font-family:Vazirmatn;font-size:12px;background:#FFFBEB;border:1px dashed #D99A26;color:#8A5A0C;border-radius:8px;padding:6px 10px;margin:0 0 10px;width:210mm}
+.toc{background:#fff;border:1px solid var(--border);border-radius:12px;width:520px;max-width:100%;padding:14px;margin-top:20px;font-size:13px}
+.toc ol{margin:0;padding-right:18px;line-height:2}
+.toc .hl{background:var(--b50);border-radius:6px;padding:0 6px;color:var(--navy);font-weight:700}
+@media (max-width:900px){.a4,.callout{width:100%}}
+</style>
+</head>
+<body>
+<div class="top"><b>نمونهٔ ظاهری «فرم ضمیمه»</b> (پیش از کدنویسی): راست، زبانهٔ تازهٔ ویرایشگر پیش‌نویس و فهرست بررسی ورود؛ چپ، همان فرم روی برگهٔ A4 چاپی.</div>
+<div class="wrap">
+  <div>
+    <h2>۱. ویرایشگر پیش‌نویس، زبانهٔ «فرم‌های ضمیمه»</h2>
+    <div class="panel">
+      <div class="tabs">
+        <span>مشخصات محصول</span><span>مواد اولیه (۷)</span><span>مراحل تولید (۲۳)</span><span>تطبیق بچ (۱۲)</span><span>توزین و بسته‌بندی (۳۲)</span><span>مواد بسته‌بندی (۹)</span><span class="on new">فرم‌های ضمیمه (۱)</span>
+      </div>
+      <div class="note">فرم ضمیمه جدولی است که در قالب‌های استاندارد بچ‌رکورد نیست (مثل چک‌لیست شستشو). همان‌طور که در Word است چاپ می‌شود و دستی پر می‌شود.</div>
+
+      <div class="form-card">
+        <div class="form-head">
+          <span class="t">چک لیست شستشوی راکتورهای خط تولید هیدروکورتیزون استات</span>
+          <span class="chip">بعد از روش ساخت</span>
+          <span class="chip">۱ صفحه</span>
+          <button class="btn" title="کارهای فرم">⋯</button>
+        </div>
+        <div class="body">
+          <label>عنوان فرم (بالای جدول و در فهرست مطالب)
+            <input value="چک لیست شستشوی راکتورهای خط تولید هیدروکورتیزون استات">
+          </label>
+          <div class="row2">
+            <label>جایگاه در بچ‌رکورد
+              <select>
+                <option>بعد از مواد اولیه (BOM)</option>
+                <option>بعد از توزین</option>
+                <option selected>بعد از روش ساخت</option>
+                <option>بعد از تطبیق بچ</option>
+                <option>بعد از توزین و بسته‌بندی</option>
+                <option>آخر بچ‌رکورد</option>
+              </select>
+            </label>
+            <label>کد فرم (اختیاری)
+              <input placeholder="مثلاً TEM-QA-SOP-0xx/F.xx" dir="ltr">
+            </label>
+          </div>
+          <label>امضاهای پایین فرم
+            <input value="تنظیم‌کننده، تأییدکننده">
+          </label>
+
+          <div class="grid-ed">
+            <div class="tools">
+              <button class="btn">＋ ردیف پایین</button><button class="btn">＋ ردیف عنوان</button><button class="btn">＋ ستون</button><button class="btn">ادغام خانه‌ها</button><button class="btn">حذف ردیف</button>
+            </div>
+            <table>
+              <tr><td class="h" rowspan="2">ردیف</td><td class="h" rowspan="2">شرح عملیات</td><td class="h" rowspan="2">ثبت نتایج</td><td class="h" colspan="2">تاریخ</td><td class="h" rowspan="2">ملاحظات</td></tr>
+              <tr><td class="h">شروع</td><td class="h">پایان</td></tr>
+              <tr><td colspan="6" class="sec">راکتور (کرود)</td></tr>
+              <tr><td>۱</td><td class="sel">۳۰۰ میلی لیتر متانول را داخل راکتور بریزید.</td><td></td><td>/ /</td><td></td><td></td></tr>
+              <tr><td>۲</td><td>به کمک خلاء جداره راکتور را کاملاً شستشو دهید.</td><td></td><td></td><td></td><td></td></tr>
+              <tr><td colspan="6" class="sec">راکتور (انحلال هیدروکورتیزون)</td></tr>
+              <tr><td>۴</td><td>۳۰۰ میلی لیتر متانول را داخل راکتور بریزید.</td><td></td><td></td><td></td><td></td></tr>
+              <tr><td colspan="6" class="muted" style="text-align:center">… ۸ ردیف دیگر</td></tr>
+            </table>
+          </div>
+          <p class="muted" style="margin:0">خانه‌ها مثل جدول‌های داخل روش ساخت ویرایش می‌شوند (همان نوار ابزار متن، زیرنویس، نماد ℃ و…).</p>
+        </div>
+      </div>
+
+      <div class="form-card collapsed">
+        <div class="form-head"><span class="t muted">فرم ضمیمهٔ دیگر (بسته)</span><span class="chip">آخر بچ‌رکورد</span><button class="btn">⋯</button></div>
+      </div>
+
+      <div class="btns">
+        <button class="btn btn-primary">＋ فرم ضمیمهٔ تازه (جدول خالی)</button>
+        <button class="btn">ورود یک جدول از فایل Word</button>
+        <button class="btn">کپی از MBR دیگر</button>
+      </div>
+    </div>
+
+    <div class="review">
+      <h2>۲. ورود از Word، «موارد نیازمند بررسی»</h2>
+      <ul style="margin:0;padding-right:18px">
+        <li><span class="lvl">اطلاع</span>صفحهٔ «چک لیست شستشوی راکتورهای خط تولید هیدروکورتیزون استات» در قالب‌های استاندارد نبود؛ به‌عنوان <b>فرم ضمیمه</b> بعد از روش ساخت وارد شد. جایگاه و جدول آن را بررسی کنید. <a href="#" style="color:var(--blue)">باز کردن</a></li>
+      </ul>
+      <p class="muted">پیش‌تر این جدول بی‌صدا کنار گذاشته می‌شد.</p>
+    </div>
+
+    <div class="toc">
+      <h2>۳. فهرست مطالب بچ‌رکورد</h2>
+      <ol>
+        <li>جلد</li><li>فرم درخواست و فهرست</li><li>مواد اولیه (BOM)</li><li>توزین</li><li>روش ساخت (صفحه ۵ تا ۷)</li>
+        <li><span class="hl">چک لیست شستشوی راکتورها (صفحه ۸)</span></li>
+        <li>تطبیق بچ</li><li>…</li>
+      </ol>
+    </div>
+  </div>
+
+  <div>
+    <h2>۴. برگهٔ A4 چاپی (همان جایی که در Word است: صفحهٔ ۸، بعد از روش ساخت)</h2>
+    <div class="callout">جدول با همان ادغام خانه‌ها و پهنای ستون‌های Word چاپ می‌شود؛ اگر بلندتر از یک برگه باشد، ادامه‌اش با سرستون تکرارشده به برگهٔ بعد می‌رود.</div>
+    <div class="a4">
+      <div class="gmp">
+        <div class="meta">تاریخ (Date):<br>Batch No.: <b>SPECIMEN</b><br>شماره صفحه: ۸ از ۱۶ (Page)</div>
+        <div class="mid">
+          <div>شرکت تولید مواد اولیه داروپخش (تماد)<br><b>TEMAD Active Pharmaceutical Ingredients Co.</b></div>
+          <div style="padding-top:3px">بچ رکورد هیدروکورتیزون استات<br><b>BPR for Hydrocortisone acetate</b></div>
+        </div>
+        <div class="logo">TEMAD</div>
+      </div>
+      <table class="f">
+        <tr><td colspan="6" class="title">چک لیست شستشوی راکتورهای خط تولید هیدروکورتیزون استات</td></tr>
+        <tr><th rowspan="2" class="n">ردیف</th><th rowspan="2">شرح عملیات</th><th rowspan="2" class="res">ثبت نتایج</th><th colspan="2">تاریخ</th><th rowspan="2" class="rem">ملاحظات</th></tr>
+        <tr><th class="date">شروع</th><th class="date">پایان</th></tr>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="sign"><div><b>تنظیم کننده:</b><span>تاریخ/ امضاء</span></div><div><b>تأیید کننده:</b><span>تاریخ/ امضاء</span></div></div>
+      <div class="foot"><span>HYA-01 · MBR v2 · SPECIMEN</span><span>Page 8/16</span></div>
+    </div>
+  </div>
+</div>
+<script>
+const steps=['۳۰۰ میلی لیتر متانول را داخل راکتور بریزید.','به کمک خلاء جداره راکتور را کاملاً شستشو دهید.','به کمک پمپ حلال را خالی کنید.','به کمک پیست جداره راکتور را با ۲۰۰ میلی لیتر استون بشویید.'];
+const groups=['راکتور (کرود)','راکتور (انحلال هیدروکورتیزون)','راکتورهای (خالص سازی)'];
+const fa=n=>n.toLocaleString('fa-IR');let n=0,h='';
+groups.forEach(g=>{h+=`<tr class="sec"><td colspan="6">${g}</td></tr>`;steps.forEach(s=>{n++;h+=`<tr><td class="n" rowspan="2">${fa(n)}</td><td rowspan="2" class="d">${s}</td><td rowspan="2"></td><td colspan="2" class="date">/ &nbsp; /</td><td rowspan="2"></td></tr><tr><td class="date" style="height:6mm"></td><td class="date"></td></tr>`})});
+document.getElementById('rows').innerHTML=h;
+</script>
+</body>
+</html>

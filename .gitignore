@@ -1,0 +1,23 @@
+node_modules/
+build/
+dist/
+qa-artifacts/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.vercel/
+.neon
+.pglite-data/
+
+# Build caches
+*.tsbuildinfo
+
+# Tool and AI workspaces: temporary media, design scratch (design documents go to docs/design/)
+.aistudio/
+.design/
+
+# Temporary media and render output
+*.tmp
+tmp/

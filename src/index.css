@@ -1,0 +1,1209 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    direction: rtl;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', 'Vazirmatn', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * App UI design system (screens only; the printed A4 forms below keep their own styles).
+ *
+ * Screen typography roles are defined below the component layer.
+ * Colour: one brand colour (navy) for actions and selection; emerald / amber / red only for
+ * status (success / warning / danger). Greys are slate; text is at least slate-500 (WCAG AA).
+ * Corners: 8px (rounded-lg) for buttons, fields and chips; 12px (rounded-xl) for cards and
+ * dialogs; rounded-full only for counters and avatars.
+ */
+@theme {
+  /* Palette of docs/redesign/DESIGN.md: navy #17365D (brand-800), blue #315B89 (brand-600) */
+  --color-brand-50: #eef3f9;
+  --color-brand-100: #dae4f0;
+  --color-brand-200: #b6c9e0;
+  --color-brand-300: #8da9cb;
+  --color-brand-400: #6386b2;
+  --color-brand-500: #456d9c;
+  --color-brand-600: #315b89;
+  --color-brand-700: #234971;
+  --color-brand-800: #17365d;
+  --color-brand-900: #10284a;
+  --color-brand-950: #0a1b33;
+  /* Status scales on the palette's success #16845B (600), warning #D99A26 (500, never text: 2.4:1
+     on white; warning text is 700 and darker) and danger #C74444 (600). The printed A4 forms use
+     none of these scales. */
+  --color-emerald-50: #eaf6f0;
+  --color-emerald-100: #cdebdd;
+  --color-emerald-200: #a3d9c0;
+  --color-emerald-300: #6fc29d;
+  --color-emerald-400: #3fa87b;
+  --color-emerald-500: #239469;
+  --color-emerald-600: #16845b;
+  --color-emerald-700: #11714d;
+  --color-emerald-800: #0e5c3f;
+  --color-emerald-900: #0b4a33;
+  --color-emerald-950: #062b1e;
+  --color-amber-50: #fcf6e9;
+  --color-amber-100: #f8e9c8;
+  --color-amber-200: #f1d497;
+  --color-amber-300: #e9bd62;
+  --color-amber-400: #e2aa3f;
+  --color-amber-500: #d99a26;
+  --color-amber-600: #b97e17;
+  --color-amber-700: #8a5a0c;
+  --color-amber-800: #734a0b;
+  --color-amber-900: #5e3d0b;
+  --color-amber-950: #3d2706;
+  --color-red-50: #fceeee;
+  --color-red-100: #f8dada;
+  --color-red-200: #f0b9b9;
+  --color-red-300: #e59090;
+  --color-red-400: #d96666;
+  --color-red-500: #cf5353;
+  --color-red-600: #c74444;
+  --color-red-700: #ad3737;
+  --color-red-800: #8e2e2e;
+  --color-red-900: #742828;
+  --color-red-950: #401414;
+  /* Behind the content */
+  --color-app: #f5f7fa;
+  /* Motion (DESIGN.md, Motion): quick to start, soft to settle */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-[color,background-color,border-color,transform] outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:active:translate-y-0;
+  }
+  .btn-sm {
+    @apply h-8 px-2.5;
+  }
+  .btn-primary {
+    @apply bg-brand-800 text-white hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-600 disabled:opacity-100;
+  }
+  .btn-secondary {
+    @apply bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 hover:border-slate-400;
+  }
+  .btn-ghost {
+    @apply text-slate-700 hover:text-slate-900 hover:bg-slate-100;
+  }
+  .btn-danger {
+    @apply bg-red-700 text-white hover:bg-red-800;
+  }
+  /* An electronic signature (21 CFR 11): never mistaken for a save. Deep navy with a gold edge,
+     and a pen in gold (.btn-sign-icon) */
+  .btn-sign {
+    @apply bg-brand-900 text-white ring-1 ring-inset ring-amber-400/80 hover:bg-brand-800 disabled:bg-slate-200 disabled:text-slate-600 disabled:ring-0 disabled:opacity-100;
+  }
+  .btn-sign-icon {
+    @apply text-amber-300;
+  }
+  .btn-icon {
+    @apply h-9 w-9 px-0;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 h-6 px-2 rounded-lg text-xs font-medium whitespace-nowrap border;
+  }
+  .chip-neutral {
+    @apply bg-slate-100 text-slate-700 border-slate-200;
+  }
+  .chip-info {
+    @apply bg-brand-50 text-brand-800 border-brand-100;
+  }
+  .chip-success {
+    @apply bg-emerald-50 text-emerald-800 border-emerald-200;
+  }
+  .chip-warning {
+    @apply bg-amber-50 text-amber-800 border-amber-200;
+  }
+  .chip-danger {
+    @apply bg-red-50 text-red-800 border-red-200;
+  }
+  /* Kinds of record, apart from every status colour above: a reprocess method and a blending method */
+  .chip-reprocess {
+    @apply bg-violet-50 text-violet-800 border-violet-200;
+  }
+  .chip-blend {
+    @apply bg-cyan-50 text-cyan-800 border-cyan-200;
+  }
+
+  .card {
+    @apply bg-white border border-slate-200 rounded-xl;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -8px rgb(15 23 42 / 0.06);
+  }
+
+  /*
+   * Glass for the floating parts (dropdowns, dialogs, the tab bar). The shell (the navy sidebar,
+   * the white header, the bottom bar) and the content (cards, tables, A4 pages) are opaque.
+   */
+  .glass {
+    background: rgb(255 255 255 / 0.72);
+    border: 1px solid rgb(226 232 240 / 0.8);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.7);
+    backdrop-filter: blur(16px) saturate(1.4);
+  }
+  /* The page behind the content */
+  .app-backdrop {
+    background-color: var(--color-app);
+  }
+
+  .field {
+    @apply h-9 w-full bg-white border border-slate-300 rounded-lg px-3 text-[15px] text-slate-900 placeholder:text-slate-500 outline-none transition-colors focus:border-brand-600 focus:ring-1 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-600;
+  }
+  textarea.field {
+    @apply h-auto min-h-[4.75rem] py-2 leading-6 resize-y;
+  }
+
+  /* Content area of a screen: the whole width beside the sidebar, one gutter everywhere */
+  .page {
+    @apply flex-1 w-full px-4 lg:px-8 py-6 space-y-5 text-sm;
+  }
+  .page-title {
+    @apply text-xl font-extrabold text-slate-900 leading-snug text-balance;
+  }
+  .section-title {
+    @apply text-base font-bold text-slate-900 text-balance;
+  }
+  .muted {
+    @apply text-sm text-slate-600;
+  }
+  /* Small label above a field or a figure */
+  .label {
+    @apply block text-xs font-semibold text-slate-600;
+  }
+
+  /* A small control inside text or a row (a link, a tree toggle): its tap area reaches past its
+     edges so it is at least 24px (WCAG 2.5.8) without changing the layout */
+  .touch-hit {
+    @apply relative;
+  }
+  .touch-hit::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+
+  /* A radio button or checkbox is chosen through its label, at least 24px tall */
+  label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 24px;
+  }
+
+  /* A field the user has to fix, and its message under it */
+  :is(input, select, textarea)[aria-invalid='true'] {
+    @apply border-red-600 focus:border-red-600 focus:ring-red-100;
+  }
+  .field-error {
+    @apply mt-1 flex items-start gap-1 text-xs font-semibold text-red-700;
+  }
+  /* A field found wrong: its message eases in and the field nudges once */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .field-error {
+      animation: field-error-in 200ms var(--ease-out-expo);
+    }
+    :is(input, select, textarea)[aria-invalid='true'] {
+      animation: field-nudge 280ms var(--ease-out-expo);
+    }
+  }
+  /* A tile that opens a list rises a little under the pointer and settles when pressed */
+  .card-lift {
+    transition: translate 120ms var(--ease-out-expo), box-shadow 120ms var(--ease-out-expo), border-color 120ms, background-color 120ms;
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      &:hover {
+        translate: 0 -2px;
+        box-shadow: 0 10px 24px -14px rgb(23 54 93 / 0.3);
+      }
+      &:active {
+        translate: 0 0;
+      }
+    }
+  }
+
+  /* Data tables of the app (registers, lists) */
+  /* Positioned so screen-reader-only labels inside it stay within its scrolling card */
+  .table-ui {
+    @apply relative w-full text-right text-sm;
+  }
+  .table-ui thead th {
+    @apply bg-slate-50 text-xs font-medium text-slate-600 px-3 py-2.5 whitespace-nowrap;
+  }
+  .table-ui tbody td {
+    @apply px-3 py-2.5 border-t border-slate-100 align-middle;
+  }
+  .table-ui tbody tr {
+    @apply transition-colors;
+  }
+  /* Codes and dates never break across lines */
+  .table-ui td.font-mono-num {
+    @apply whitespace-nowrap;
+  }
+
+  /* Loading placeholder */
+  /* A place being filled: a soft light passes over it (still under reduced motion) */
+  .skeleton {
+    @apply rounded-lg bg-slate-200/70;
+    background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.55) 50%, transparent 100%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: skeleton-shine 1.4s linear infinite;
+    }
+  }
+
+  /* A key of the keyboard in a hint */
+  .kbd {
+    @apply inline-flex items-center justify-center min-w-5 h-5 px-1 rounded border border-slate-300 bg-slate-50 font-sans text-xs text-slate-700;
+    direction: ltr;
+  }
+}
+
+/* Tables of the screens read from the right: a column title and its cells sit on the same side,
+   also for a cell whose text runs left to right (a batch number, a date in digits, dir="ltr" or
+   "auto"), which would otherwise align left under a title on the right, and for a title, which
+   the browser would centre. Zero specificity: a table that chooses its own alignment
+   (text-center, text-left) keeps it. Screens only; the A4 forms keep their layout. */
+@layer base {
+  @media screen {
+    :where(th, td):where(:not(.a4-page *)) {
+      text-align: right;
+    }
+    /* Column titles are labels, not content: medium weight instead of the browser's bold */
+    :where(th):where(:not(.a4-page *)) {
+      font-weight: 500;
+    }
+  }
+}
+
+/* A link for the keyboard only: hidden until it has focus, then at the top of its area */
+@layer components {
+  .skip-link {
+    @apply sr-only;
+  }
+  .skip-link:focus-visible {
+    @apply not-sr-only absolute z-30 m-2 rounded-lg bg-brand-800 px-3 py-2 text-sm font-semibold text-white;
+  }
+  /* The page-wide one stays above the sticky header */
+  .skip-link-fixed:focus-visible {
+    @apply fixed top-0 right-0 z-[70];
+  }
+}
+
+/* One keyboard focus ring for everything interactive (fields keep their own) */
+@layer base {
+  :where(button, a, summary, [role='tab'], [role='menuitem'], [role='treeitem'], [role='button'], tr[tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  :where([role='tab'], [role='menuitem'], button.rounded-xl):active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
+/* Phones and tablets: every control is at least 44px tall, and small inline ones get a 44px tap
+   area; printed pages keep their size */
+@media (pointer: coarse) {
+  :is(button, select, textarea, summary, [role='button'], [role='tab'], [role='menuitem'], [role='treeitem'], [role='option'], input:not([type='checkbox'], [type='radio'], [type='hidden'])):not(.chip, .touch-hit, .a4-page *) {
+    min-height: 44px;
+  }
+  .btn-icon {
+    min-width: 44px;
+  }
+  /* A chip stays 32px to read as a tag; its tap area reaches 44px */
+  :is(button, a).chip {
+    position: relative;
+    min-height: 32px;
+  }
+  :is(button, a).chip::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+  .touch-hit::after {
+    inset: -14px;
+  }
+  input:is([type='checkbox'], [type='radio']) {
+    width: 20px;
+    height: 20px;
+  }
+  label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+  }
+}
+
+/* Keep the application frame stable while only the page contents cross-fade. */
+@media screen {
+  :root {
+    scrollbar-gutter: stable;
+    view-transition-name: none;
+  }
+  html[data-screen-transition] #main-content {
+    view-transition-name: screen;
+  }
+  /* Clicks during the short transition reach the page under it */
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(screen) {
+    animation: none;
+  }
+  ::view-transition-old(screen) {
+    animation: screen-out 120ms ease-in both;
+  }
+  ::view-transition-new(screen) {
+    animation: screen-fade-in 280ms var(--ease-out-expo) both;
+  }
+}
+@keyframes screen-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Asked for less motion: the pages only cross-fade */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(screen) {
+    animation: none;
+  }
+  ::view-transition-old(screen) {
+    animation: screen-out 150ms ease both !important;
+  }
+  ::view-transition-new(screen) {
+    animation: screen-fade-in 150ms ease both !important;
+  }
+}
+@keyframes screen-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media screen {
+  @supports not (view-transition-name: none) {
+    .page,
+    .view-in {
+      animation: screen-fade-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+  /* The first rows of a list fade in one after another, all in place within 200ms */
+  .table-ui tbody tr:nth-child(-n + 6),
+  .list-in > :nth-child(-n + 6) {
+    animation: row-in 200ms var(--ease-out-expo) backwards;
+  }
+  .table-ui tbody tr:nth-child(2),
+  .list-in > :nth-child(2) {
+    animation-delay: 18ms;
+  }
+  .table-ui tbody tr:nth-child(3),
+  .list-in > :nth-child(3) {
+    animation-delay: 36ms;
+  }
+  .table-ui tbody tr:nth-child(4),
+  .list-in > :nth-child(4) {
+    animation-delay: 54ms;
+  }
+  .table-ui tbody tr:nth-child(5),
+  .list-in > :nth-child(5) {
+    animation-delay: 72ms;
+  }
+  .table-ui tbody tr:nth-child(6),
+  .list-in > :nth-child(6) {
+    animation-delay: 90ms;
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Charts draw themselves in the first time they show their figures (Charts.tsx, useDrawIn): the
+   line is drawn along, its area and labels fade in, the points pop up one after another, the ring
+   is uncovered clockwise, bars grow out of their axis. Screens only, and only without a request
+   for reduced motion: otherwise the chart is simply there. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .draw-line {
+    stroke-dasharray: 1;
+    animation: draw-line 700ms var(--ease-out-expo) 80ms backwards;
+  }
+  .draw-sweep {
+    animation-duration: 800ms;
+    animation-delay: 0ms;
+  }
+  .draw-fade {
+    animation: draw-fade 500ms ease 350ms backwards;
+  }
+  .draw-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: draw-pop 260ms var(--ease-out-expo) backwards;
+    animation-delay: calc(300ms + var(--i, 0) * 60ms);
+  }
+  .draw-rise {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: draw-rise 500ms var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  .draw-grow {
+    transform-origin: right;
+    animation: draw-grow 600ms var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+}
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes draw-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes draw-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes draw-rise {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes draw-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* A folded section (details) opens and closes smoothly where the browser can animate its height */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 220ms ease, content-visibility 220ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+}
+
+/* The dashboard filters sit on a readable white surface while the molecule image on the left stays crisp. */
+@media screen and (min-width: 1024px) {
+  html:not(.print-report) .dashboard-hero {
+    background:
+      linear-gradient(to left, white 56%, rgb(255 255 255 / 0.85) 64%, rgb(255 255 255 / 0) 76%),
+      url('/brand/dashboard-hero.jpg') left 47% / 46% auto no-repeat,
+      white;
+  }
+}
+
+/* Asked for less transparency: the glass becomes plain white */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: #ffffff;
+    backdrop-filter: none;
+  }
+}
+
+@keyframes skeleton-shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes field-error-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@keyframes field-nudge {
+  25% {
+    translate: -4px 0;
+  }
+  50% {
+    translate: 3px 0;
+  }
+  75% {
+    translate: -2px 0;
+  }
+}
+/* The inbox count on the bell: a new item bumps it once */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .badge-bump {
+    animation: badge-bump 360ms var(--ease-out-expo);
+  }
+}
+/* The sidebar opened out: its labels fade in as it widens */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .label-in {
+    animation: draw-fade 180ms ease 60ms backwards;
+  }
+}
+@keyframes badge-bump {
+  35% {
+    scale: 1.3;
+  }
+}
+
+/* A confirmation slides up into view */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.toast-in {
+  animation: toast-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Standard A4 GMP Page Engine */
+.a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  height: 297mm;
+  padding: 8mm 10mm 8mm 10mm;
+  margin: 0 auto 24px auto;
+  background: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.12), 0 0 1px 1px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+}
+
+.gmp-outer-frame {
+  border: 2px solid #000000;
+  padding: 2px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.gmp-inner-frame {
+  border: 1px solid #000000;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.gmp-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #000000;
+}
+
+.gmp-table th,
+.gmp-table td {
+  border: 1px solid #000000;
+  padding: 3px 5px;
+  vertical-align: middle;
+}
+/* Between the parameters of one step (both cells of the line, so the solid one does not win) */
+.gmp-table td.bpr-param-next {
+  border-top: 1px dashed #9ca3af;
+}
+.gmp-table td.bpr-param-more {
+  border-bottom: 1px dashed #9ca3af;
+}
+
+/* Keep screen typography outside both the printable sheets and their measurement copies. */
+@media screen {
+  @scope (body) to (.a4-page, .complaint-form-print) {
+    :scope {
+      --ui-caption-size: 0.8125rem;
+      --ui-body-size: 0.875rem;
+      --ui-section-size: 1rem;
+      --ui-title-size: 1.25rem;
+      --ui-input-size: var(--ui-body-size);
+      --ui-input-line: 1.375rem;
+    }
+
+    :is(.text-sm, .muted, .table-ui td, .table-ui th) {
+      font-size: var(--ui-body-size);
+      line-height: 1.375rem;
+    }
+
+    :is(.text-xs, .label, .chip, .ui-caption, .ui-nav-item) {
+      font-size: var(--ui-caption-size);
+      line-height: 1.25rem;
+    }
+
+    :is(.label, .ui-caption, .ui-nav-item, .table-ui td) {
+      font-weight: 400;
+    }
+
+    .ui-nav-item[aria-current='page'], .ui-nav-item.font-semibold {
+      font-weight: 600;
+    }
+
+    :is(h2, .section-title, h2[class]) {
+      font-size: var(--ui-section-size);
+      line-height: 1.5rem;
+      font-weight: 600;
+    }
+
+    :is(h1, .page-title, h1[class]) {
+      font-size: var(--ui-title-size);
+      line-height: 1.75rem;
+      font-weight: 700;
+    }
+
+    :is(.btn, [role='tab'], select, .ui-code) {
+      font-size: var(--ui-body-size);
+      line-height: 1.375rem;
+      font-weight: 500;
+    }
+
+    .table-ui th { font-weight: 500; }
+
+    :is(.btn-primary, .btn-sign, .btn-danger, [role='tab'][aria-selected='true']) {
+      font-weight: 600;
+    }
+
+    :is(textarea, select[class], select, [contenteditable='true']),
+    input:not([type]), input:is([type='text'], [type='email'], [type='search'], [type='number'],
+      [type='password'], [type='tel'], [type='url'], [type='date'], [type='time'], [type='datetime-local']) {
+      font-size: var(--ui-input-size);
+      line-height: var(--ui-input-line);
+      font-weight: 400;
+    }
+
+    :is(.field-error, .ui-error-message) {
+      font-size: var(--ui-body-size);
+      line-height: 1.375rem;
+      font-weight: 400;
+    }
+
+    @media (max-width: 48rem) {
+      :scope {
+        --ui-input-size: 1rem;
+        --ui-input-line: 1.5rem;
+      }
+    }
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body,
+  #root,
+  .print-root-wrapper,
+  .print-workspace-wrapper,
+  .bpr-preview-area,
+  main,
+  .workspace-main,
+  .print-container {
+    display: block !important;
+    position: static !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .a4-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .a4-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Landscape forms print on their own landscape sheets within the portrait document */
+  @page bpr-landscape {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  .a4-page.a4-landscape {
+    page: bpr-landscape;
+    width: 297mm !important;
+    height: 210mm !important;
+    min-height: 210mm !important;
+    max-height: 210mm !important;
+  }
+}
+
+/* Landscape A4 page (wide forms such as the batch reconciliation) */
+.a4-page.a4-landscape {
+  width: 297mm;
+  height: 210mm;
+  min-height: 210mm;
+}
+
+/* Sub/superscripts in form text (t_{mix}, V_{آب}): smaller, without stretching the line */
+.bpr-script {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+/* Word import: rows of the pages with an open item (importReview), on screen only */
+@media screen {
+  .a4-page [data-review='error'] { outline: 2px solid rgb(220 38 38 / 0.75); outline-offset: -2px; }
+  .a4-page [data-review='warning'] { outline: 2px dashed rgb(217 119 6 / 0.8); outline-offset: -2px; }
+}
+
+/* A checkbox typed in form text («Pass□»), drawn so it prints whatever fonts the printer has */
+.bpr-box {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  border: 1px solid currentColor;
+  vertical-align: -0.15em;
+  margin-inline: 0.2em;
+}
+
+/* Margin traceability line: product, MBR version, batch and page on every printed sheet */
+.bpr-trace-line {
+  position: absolute;
+  left: 10mm;
+  right: 10mm;
+  bottom: 3.5mm;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7px;
+  line-height: 1;
+  color: #000000;
+  text-align: left;
+  pointer-events: none;
+}
+
+/* Diagonal watermark printed on previews of MBR versions (never on issued batches) */
+.bpr-specimen-watermark {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.bpr-specimen-watermark-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6mm;
+  transform: rotate(-35deg);
+  color: rgba(185, 28, 28, 0.16);
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bpr-specimen-watermark span:first-child {
+  font-size: 110px;
+  letter-spacing: 8px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.bpr-specimen-watermark span:last-child {
+  font-size: 34px;
+}
+
+/* Page thumbnails of the screen navigator: the page itself without its screen margin and shadow */
+.bpr-thumb .a4-page {
+  margin: 0;
+  box-shadow: none;
+}
+
+/* Word import editor and a draft's pages: rows on the page open their editor (screen only) */
+.import-editable [data-edit-ref] {
+  cursor: pointer;
+}
+.import-editable [data-edit-ref]:hover {
+  outline: 2px solid var(--color-brand-300);
+  outline-offset: -2px;
+}
+/* The editor row just opened from a page */
+.editor-row-focus {
+  background-color: var(--color-brand-50) !important;
+  box-shadow: inset 0 0 0 1px var(--color-brand-300);
+  transition: background-color 0.3s;
+}
+
+/* Jumping to a page keeps it clear of the sticky app header */
+.a4-page {
+  scroll-margin-top: 4.5rem;
+}
+
+/* On screen, let the browser skip layout/paint for off-screen preview pages (not the fit probe or print) */
+@media screen {
+  .bpr-preview-zoom .a4-page {
+    content-visibility: auto;
+    contain-intrinsic-size: 210mm 297mm;
+  }
+  .bpr-preview-zoom .a4-page.a4-landscape {
+    contain-intrinsic-size: 297mm 210mm;
+  }
+}
+
+@media print {
+  .bpr-preview-scale {
+    height: auto !important;
+  }
+  .bpr-preview-zoom {
+    width: auto !important;
+    transform: none !important;
+  }
+  .bpr-preview-zoom .a4-page {
+    content-visibility: visible !important;
+  }
+}
+
+/* Off-screen copy of the document used to measure real page overflow (see useFittedPagination) */
+.bpr-fit-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Blank for hand-written entries on the printed (physical) batch record */
+.bpr-write-line {
+  display: inline-block;
+  flex: 1 1 auto;
+  min-width: 14mm;
+  height: 1em;
+  border-bottom: 1px dotted #000000;
+  vertical-align: bottom;
+}
+
+.bpr-write-line-inline {
+  flex: none;
+  width: 26mm;
+  margin: 0 1.5mm;
+}
+
+/* Table rows meant to be filled in by hand: tall enough to write legibly */
+.bpr-fill-row > td {
+  height: 7.5mm;
+}
+
+.bpr-write-line-short {
+  width: 20mm;
+}
+
+/* Results Record blank on manufacturing step pages: keeps the operator signature column wide */
+.bpr-write-line-compact {
+  min-width: 10mm;
+}
+
+/* Critical process parameter marker in the Final Adjustment column */
+.bpr-cpp-badge {
+  display: inline-block;
+  border: 1px solid #000000;
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1px 2px;
+  margin-inline-end: 3px;
+  vertical-align: middle;
+}
+
+.bpr-critical-mark {
+  font-weight: 800;
+  font-size: 9px;
+}
+
+/* Management report printed for the management review (DashboardView, «چاپ / PDF»): A4 portrait with
+   margins, the page as shown without the app's navigation and filters */
+@media print {
+  @page management-report {
+    size: A4 portrait;
+    margin: 12mm 10mm;
+  }
+  html.print-report,
+  html.print-report body,
+  html.print-report #root,
+  html.print-report main,
+  html.print-report .print-root-wrapper {
+    width: auto !important;
+    background: #ffffff !important;
+  }
+  html.print-report .management-report {
+    page: management-report;
+    max-width: none;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html.print-report .management-report .card {
+    box-shadow: none;
+    border: 1px solid #cbd5e1;
+    break-inside: avoid;
+  }
+}
+
+/* On screen, the pages of the preview that are out of view are not laid out or painted until
+   scrolled to (the size of a sheet keeps the scrollbar right). Only the visible preview: the
+   off-screen fit probe must lay out every page to measure it, and print lays out everything. */
+@media screen {
+  .bpr-preview-zoom > .a4-page {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 210mm auto 297mm;
+  }
+  .bpr-preview-zoom > .a4-page.a4-landscape {
+    contain-intrinsic-size: auto 297mm auto 210mm;
+  }
+}
+
+/* Customer complaint form (ComplaintFormPrint): printed alone, A4 portrait, like the Word form */
+.complaint-form-print {
+  display: none;
+}
+@media print {
+  @page complaint-form {
+    size: A4 portrait;
+    margin: 10mm 10mm 12mm;
+  }
+  html.print-complaint-form #root {
+    display: none !important;
+  }
+  /* The sheet has its own margins: the page is as wide as the sheet inside them, not 210mm */
+  html.print-complaint-form,
+  html.print-complaint-form body {
+    width: auto !important;
+  }
+  html.print-complaint-form .complaint-form-print {
+    display: block;
+    page: complaint-form;
+    font-family: 'Vazirmatn', sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.6;
+    color: #000;
+    background: #fff;
+  }
+  .complaint-form-print table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .complaint-form-print td,
+  .complaint-form-print th {
+    border: 1px solid #000;
+    padding: 1.2mm 2mm;
+    vertical-align: top;
+    text-align: right;
+  }
+  .complaint-form-print th {
+    font-weight: 700;
+  }
+  .complaint-form-print .cf-head td {
+    vertical-align: middle;
+  }
+  .complaint-form-print .cf-head-meta {
+    width: 28%;
+    font-size: 9pt;
+    line-height: 1.9;
+  }
+  .complaint-form-print .cf-head-title {
+    text-align: center;
+  }
+  .complaint-form-print .cf-company {
+    font-weight: 700;
+    font-size: 11pt;
+  }
+  .complaint-form-print .cf-title {
+    font-weight: 800;
+    font-size: 13pt;
+    margin-top: 1mm;
+  }
+  .complaint-form-print .cf-head-logo {
+    width: 22%;
+    text-align: center;
+  }
+  .complaint-form-print .cf-head-logo img {
+    height: 18mm;
+    display: inline-block;
+  }
+  .complaint-form-print .cf-body {
+    margin-top: 3mm;
+  }
+  .complaint-form-print .cf-section {
+    text-align: center;
+    background: #f1f5f9;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .complaint-form-print .cf-section.cf-start {
+    text-align: right;
+  }
+  .complaint-form-print .cf-num {
+    font-variant-numeric: tabular-nums;
+  }
+  .complaint-form-print .cf-areas {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5mm 4mm;
+  }
+  .complaint-form-print .cf-box {
+    font-size: 11pt;
+  }
+  .complaint-form-print .cf-text {
+    min-height: 18mm;
+  }
+  .complaint-form-print .cf-results {
+    height: 60mm;
+  }
+  .complaint-form-print .cf-pre {
+    white-space: pre-wrap;
+    margin: 1mm 0 3mm;
+  }
+  .complaint-form-print .cf-verdict {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2mm 8mm;
+  }
+  .complaint-form-print .cf-committee-cell {
+    padding: 0;
+  }
+  .complaint-form-print .cf-committee td {
+    border-width: 0 0 0 1px;
+    width: 20%;
+    font-size: 8.5pt;
+  }
+  .complaint-form-print .cf-committee td:last-child {
+    border-left-width: 0;
+  }
+  .complaint-form-print .cf-member {
+    font-weight: 700;
+    min-height: 6mm;
+  }
+  .complaint-form-print .cf-sign {
+    height: 12mm;
+  }
+  .complaint-form-print .cf-line {
+    display: inline-block;
+    min-width: 25mm;
+    border-bottom: 1px dotted #000;
+  }
+  .complaint-form-print .cf-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 4mm;
+    margin-top: 2mm;
+    font-size: 7.5pt;
+  }
+}
+
+/* The page backdrop and glass never print */
+@media print {
+  .app-backdrop {
+    background: #ffffff !important;
+  }
+}
+
+/* Long tables: from laptop width up the tables fit their card, so the card stops scrolling
+   sideways and the header row of the table stays under the app header while the page scrolls.
+   Narrower screens keep the sideways scroll (a sticky row cannot follow the page through it).
+   Outside the layers, so it wins over the overflow utilities on the same elements.
+   The 4rem offset holds only while the page is what scrolls: every frame around the table that
+   clips its corners (a card, or any box with overflow-hidden) clips without becoming a scroll
+   box, and a table inside a box that really scrolls (a dialog, a scrolling panel) keeps its
+   header in place, since 4rem would push it down onto the first row there. */
+@media screen and (min-width: 1024px) {
+  .table-scroll {
+    overflow: visible;
+  }
+  :is(.card, .overflow-hidden):has(.table-scroll) {
+    overflow: clip;
+  }
+  .table-scroll thead th {
+    position: sticky;
+    top: 4rem;
+    z-index: 2;
+    background-color: #f8fafc;
+    box-shadow: inset 0 -1px 0 #e2e8f0;
+  }
+  :is([role='dialog'], .overflow-auto, .overflow-y-auto, .overflow-scroll) .table-scroll thead th {
+    position: static;
+  }
+}
+
+/* The step open in the draft editor, on the printed page beside it (never printed) */
+@media screen {
+  .bpr-preview-zoom .editor-current > td {
+    background-color: rgb(238 243 251);
+    box-shadow: inset 0 2px 0 var(--color-brand-800), inset 0 -2px 0 var(--color-brand-800);
+  }
+}
+
+/* Materials tables in the draft editor: a cell reads as text until the pointer or the caret is on its row */
+.calm-row :is(input, select) {
+  border-color: transparent;
+  background-color: transparent;
+}
+.calm-row:hover :is(input, select),
+.calm-row:focus-within :is(input, select) {
+  border-color: var(--color-slate-300);
+  background-color: white;
+}
+.calm-row :is(input, select):focus {
+  border-color: var(--color-brand-600);
+}

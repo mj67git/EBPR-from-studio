@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پیشنهاد حرکت — TEMAD BPR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#17365D; --blue:#315B89; --app:#F5F7FA; --border:#E2E8F0; --text:#0F172A; --muted:#64748B;
+  --brand50:#EEF3F9; --brand100:#DCE6F2; --ok:#16845B; --warn:#D99A26; --danger:#C74444;
+  --ease-out:cubic-bezier(0.16,1,0.3,1);
+  --t-fb:120ms; --t-state:220ms; --t-view:280ms;
+}
+*{box-sizing:border-box}
+html{interpolate-size:allow-keywords}
+body{margin:0;font-family:Vazirmatn,system-ui,sans-serif;background:var(--app);color:var(--text);font-size:14px}
+button{font:inherit;cursor:pointer}
+/* ---------- control bar of the demo ---------- */
+.demo-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px;background:#0F172A;color:#E2E8F0;font-size:13px}
+.demo-bar b{color:#fff}
+.seg{display:inline-flex;background:#1E293B;border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;color:#CBD5E1;padding:5px 14px;border-radius:999px}
+.seg button[aria-pressed=true]{background:#fff;color:#0F172A}
+/* ---------- shell ---------- */
+header.app{height:64px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 20px;position:sticky;top:0;z-index:5;view-transition-name:app-header}
+.brand{font-weight:800;color:var(--navy);display:flex;gap:8px;align-items:center}
+.brand i{width:34px;height:34px;border-radius:10px;background:var(--navy);display:inline-block}
+.switch{position:relative;display:inline-flex;background:var(--brand50);border:1px solid var(--brand100);border-radius:999px;padding:3px}
+.switch button{position:relative;z-index:1;border:0;background:transparent;height:34px;padding:0 20px;border-radius:999px;color:var(--navy);font-weight:700;transition:color var(--t-state) var(--ease-out)}
+.switch button[aria-pressed=true]{color:#fff}
+.switch .thumb{position:absolute;top:3px;bottom:3px;border-radius:999px;background:var(--navy);transition:inset-inline-start var(--t-state) var(--ease-out),width var(--t-state) var(--ease-out)}
+.dry .switch .thumb{transition:none}
+.spacer{flex:1}
+.bell{position:relative;width:40px;height:40px;border-radius:999px;border:1px solid var(--border);background:#fff}
+.bell .badge{position:absolute;top:-4px;inset-inline-start:-4px;background:var(--danger);color:#fff;border-radius:999px;font-size:11px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.bell .badge.bump{animation:bump 360ms var(--ease-out)}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.25)}100%{transform:scale(1)}}
+.layout{display:flex;min-height:calc(100dvh - 64px - 44px)}
+/* sidebar */
+aside{background:var(--navy);color:#B3C7EA;width:256px;flex:none;padding:14px 10px;transition:width var(--t-state) var(--ease-out);overflow:hidden;view-transition-name:app-sidebar}
+.dry aside{transition:width 200ms}
+aside.folded{width:72px}
+.fold{width:100%;border:0;background:transparent;color:#B3C7EA;text-align:start;padding:8px 12px;border-radius:8px}
+.group-h{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;color:#8FA8CF;font-size:12px;font-weight:700;padding:12px 12px 6px}
+.group-h .chev{transition:rotate var(--t-state) var(--ease-out)}
+.group-h[aria-expanded=false] .chev{rotate:90deg}
+.group-body{block-size:auto;overflow:hidden;transition:block-size var(--t-state) var(--ease-out),opacity var(--t-state) var(--ease-out),visibility var(--t-state) allow-discrete}
+.group-body.closed{block-size:0;opacity:0;visibility:hidden}
+.dry .group-body{transition:none}
+.nav{position:relative}
+.nav button{position:relative;z-index:1;display:flex;gap:10px;align-items:center;width:100%;border:0;background:transparent;color:inherit;padding:9px 12px;border-radius:8px;text-align:start;white-space:nowrap;transition:color var(--t-fb),background-color var(--t-fb)}
+.nav button:hover{background:rgb(255 255 255 / .06)}
+.nav button[aria-current=page]{color:#fff}
+.nav button .ic{width:18px;height:18px;border-radius:5px;border:2px solid currentColor;flex:none}
+.nav button .lbl{transition:opacity var(--t-fb)}
+aside.folded .lbl,aside.folded .group-h span{opacity:0}
+.pill{position:absolute;inset-inline:0;border-radius:8px;background:var(--blue);transition:top var(--t-state) var(--ease-out),height var(--t-state) var(--ease-out);z-index:0}
+.dry .pill{transition:none}
+main{flex:1;min-width:0;padding:24px 32px}
+.page{view-transition-name:page}
+/* ---------- page transitions ---------- */
+::view-transition-old(page){animation:page-out 120ms ease-in both}
+::view-transition-new(page){animation:page-in var(--t-view) var(--ease-out) both}
+@keyframes page-out{to{opacity:0;translate:0 -4px}}
+@keyframes page-in{from{opacity:0;translate:0 10px}}
+.dir-up::view-transition-new(page){animation-name:page-in-up}
+@keyframes page-in-up{from{opacity:0;translate:0 -10px}}
+/* the current, "dry" version: old page vanishes, new one fades in from 0 */
+.dry .page.enter{animation:dry-in 220ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes dry-in{from{opacity:0;transform:translateY(8px)}}
+h1{font-size:20px;font-weight:800;color:var(--navy);margin:0 0 4px}
+.sub{color:#475569;margin:0 0 18px}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.cards{grid-template-columns:1.3fr 1fr 1fr;margin-top:16px}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px;box-shadow:0 1px 2px rgb(15 23 42/.04),0 4px 16px -8px rgb(15 23 42/.06)}
+a.card,button.card{display:block;text-align:start;color:inherit;text-decoration:none;transition:translate var(--t-fb) var(--ease-out),box-shadow var(--t-fb) var(--ease-out),border-color var(--t-fb)}
+button.card:hover{translate:0 -2px;border-color:var(--brand100);box-shadow:0 10px 24px -12px rgb(23 54 93/.25)}
+button.card:active{translate:0 0;scale:.99}
+.kpi .lab{color:var(--muted);font-size:12px;font-weight:600}
+.kpi .num{font-size:26px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums}
+.card h3{margin:0 0 10px;font-size:15px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.line{fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round}
+.area{fill:url(#g)}
+.pt{fill:#fff;stroke:var(--blue);stroke-width:3}
+.animate .line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 700ms var(--ease-out) 80ms forwards}
+.animate .area{opacity:0;animation:fade 500ms var(--ease-out) 350ms forwards}
+.animate .pt{opacity:0;scale:.4;transform-box:fill-box;transform-origin:center;animation:pop 260ms var(--ease-out) forwards;animation-delay:calc(300ms + var(--i)*60ms)}
+.animate .arc{stroke-dasharray:var(--len) 999;stroke-dashoffset:var(--len);animation:draw 800ms var(--ease-out) calc(var(--i)*90ms) forwards}
+.bar{height:10px;border-radius:999px;background:var(--blue);transform-origin:right;margin:6px 0 12px}
+.animate .bar{scale:0 1;animation:grow 600ms var(--ease-out) forwards;animation-delay:calc(var(--i)*70ms)}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fade{to{opacity:1}}
+@keyframes pop{to{opacity:1;scale:1}}
+@keyframes grow{to{scale:1 1}}
+/* tables */
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+th{background:#F8FAFC;color:#475569;font-size:12px;text-align:start;padding:10px 14px}
+td{border-top:1px solid #EEF2F6;padding:11px 14px}
+tbody tr{transition:background-color var(--t-fb)}
+tbody tr:hover{background:#F6F9FC}
+.rows-in tbody tr:nth-child(-n+6){animation:row-in 200ms var(--ease-out) both;animation-delay:calc((var(--r) - 1)*18ms)}
+@keyframes row-in{from{opacity:.0;translate:0 4px}}
+.dry .rows-in tbody tr:nth-child(-n+8){animation:row-in 260ms cubic-bezier(.2,.8,.2,1) both;animation-delay:calc((var(--r) - 1)*25ms)}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid}
+/* tabs */
+.tabs{position:relative;display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.tabs button{border:0;background:transparent;padding:10px 14px;color:#475569;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--navy)}
+.tabs .ul{position:absolute;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--navy);transition:inset-inline-start var(--t-state) var(--ease-out),width var(--t-state) var(--ease-out)}
+.dry .tabs .ul{transition:none}
+.panel{animation:fade 180ms var(--ease-out)}
+/* buttons */
+.btn{height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--border);background:#fff;font-weight:600;transition:background-color var(--t-fb),scale var(--t-fb)}
+.btn:active{scale:.97}
+.btn-primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn-primary:hover{background:#0f2847}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* dialog */
+dialog{border:0;border-radius:12px;padding:0;width:min(460px,92vw);box-shadow:0 24px 60px -20px rgb(15 23 42/.35);
+  opacity:1;translate:0 0;scale:1;
+  transition:opacity 220ms var(--ease-out),translate 260ms var(--ease-out),scale 260ms var(--ease-out),display 260ms allow-discrete,overlay 260ms allow-discrete}
+dialog:not([open]){opacity:0;translate:0 6px;scale:.98;transition-duration:140ms;transition-timing-function:ease-in}
+@starting-style{dialog[open]{opacity:0;translate:0 12px;scale:.97}}
+dialog::backdrop{background:rgb(15 23 42/.4);transition:background-color 180ms,display 180ms allow-discrete,overlay 180ms allow-discrete}
+dialog:not([open])::backdrop{background:rgb(15 23 42/0)}
+@starting-style{dialog[open]::backdrop{background:rgb(15 23 42/0)}}
+.dry dialog,.dry dialog::backdrop{transition:none}
+.dlg-h{padding:18px 20px;border-bottom:1px solid var(--border);font-weight:800;color:var(--navy)}
+.dlg-b{padding:18px 20px;display:grid;gap:12px}
+.dlg-f{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-start}
+input,select{font:inherit;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;transition:border-color var(--t-fb),box-shadow var(--t-fb)}
+input:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgb(49 91 137/.18)}
+.field-err input{border-color:var(--danger)}
+.field-err.shake input{animation:nudge 260ms var(--ease-out)}
+@keyframes nudge{25%{translate:-4px 0}50%{translate:3px 0}75%{translate:-2px 0}}
+.err{color:#A33434;font-size:12px;block-size:0;opacity:0;overflow:hidden;transition:block-size var(--t-state) var(--ease-out),opacity var(--t-state)}
+.field-err .err{block-size:auto;opacity:1}
+/* menu */
+.menu-wrap{position:relative}
+.menu{position:absolute;top:42px;inset-inline-end:0;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 16px 40px -16px rgb(15 23 42/.3);padding:6px;min-width:180px;transform-origin:top left;
+  opacity:1;scale:1;transition:opacity 160ms var(--ease-out),scale 160ms var(--ease-out),display 160ms allow-discrete}
+.menu[hidden]{display:none;opacity:0;scale:.96;transition-duration:100ms}
+@starting-style{.menu:not([hidden]){opacity:0;scale:.96}}
+.menu button{display:block;width:100%;text-align:start;border:0;background:transparent;padding:8px 10px;border-radius:6px}
+.menu button:hover{background:var(--brand50)}
+/* toast */
+.toast{position:fixed;bottom:20px;inset-inline-start:20px;background:var(--navy);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 10px 30px -10px rgb(15 23 42/.4);
+  transition:opacity 200ms var(--ease-out),translate 260ms var(--ease-out),display 200ms allow-discrete}
+.toast[hidden]{display:none;opacity:0;translate:0 8px;transition-duration:150ms}
+@starting-style{.toast:not([hidden]){opacity:0;translate:0 16px}}
+/* skeleton */
+.sk{height:12px;border-radius:6px;background:linear-gradient(90deg,#EEF2F6 0%,#F8FAFC 50%,#EEF2F6 100%);background-size:200% 100%;margin:10px 0}
+.sk-anim .sk{animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+/* accordion (details) */
+details.acc{background:#fff;border:1px solid var(--border);border-radius:12px;margin-top:16px}
+details.acc summary{padding:14px 18px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.acc summary::after{content:'‹';transition:rotate var(--t-state) var(--ease-out)}
+details.acc[open] summary::after{rotate:-90deg}
+details.acc::details-content{block-size:0;overflow:hidden;transition:block-size var(--t-state) var(--ease-out),content-visibility var(--t-state) allow-discrete}
+details.acc[open]::details-content{block-size:auto}
+details.acc .in{padding:0 18px 16px}
+.note{font-size:12px;color:#475569;background:#fff;border:1px dashed #CBD5E1;border-radius:8px;padding:8px 12px;margin-top:14px}
+/* reduced motion simulation + real preference: keep only opacity */
+.rm *, .rm *::before, .rm *::after{translate:none !important;scale:none !important}
+.rm .animate .line,.rm .animate .arc{animation:none;stroke-dashoffset:0}
+.rm .animate .bar{animation:none;scale:1 1}
+.rm .pill,.rm .switch .thumb,.rm .tabs .ul,.rm aside,.rm .group-body{transition-duration:0s}
+@media (prefers-reduced-motion: reduce){
+  ::view-transition-old(page),::view-transition-new(page){animation:fade 150ms both}
+  ::view-transition-old(page){animation-name:fade-out}
+  .animate .line,.animate .arc{animation:none;stroke-dashoffset:0}
+  .animate .bar{animation:none;scale:1 1}
+  .animate .pt{animation:fade 150ms forwards;scale:1}
+  .pill,.switch .thumb,.tabs .ul,aside,.group-body{transition-duration:0s}
+  .sk-anim .sk{animation:none}
+}
+@keyframes fade-out{to{opacity:0}}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}aside{display:none}main{padding:16px}}
+</style>
+</head>
+<body>
+<div class="demo-bar" role="toolbar" aria-label="تنظیمات نمایش">
+  <b>نمونهٔ حرکت</b>
+  <span>نسخه:</span>
+  <span class="seg"><button id="v-new" aria-pressed="true">پیشنهادی</button><button id="v-dry" aria-pressed="false">فعلی (خشک)</button></span>
+  <span>کاهش حرکت:</span>
+  <span class="seg"><button id="rm-off" aria-pressed="true">خاموش</button><button id="rm-on" aria-pressed="false">روشن</button></span>
+  <span style="opacity:.8">صفحه‌ها را از نوار کناری عوض کنید، کلید API/Finish، گروه‌ها، دیالوگ و منو را امتحان کنید.</span>
+</div>
+<div id="root">
+<header class="app">
+  <div class="brand"><i></i>TEMAD BPR</div>
+  <div class="switch" id="div-switch"><span class="thumb"></span><button aria-pressed="true" data-d="API">API</button><button aria-pressed="false" data-d="FIN">Finish</button></div>
+  <div class="spacer"></div>
+  <button class="bell" id="bell" aria-label="کارتابل">🔔<span class="badge" id="badge">۵</span></button>
+</header>
+<div class="layout">
+  <aside id="side">
+    <button class="fold" id="fold">☰ <span class="lbl">جمع کردن</span></button>
+    <div class="nav" id="nav">
+      <span class="pill" id="pill"></span>
+      <button data-p="dash" aria-current="page"><span class="ic"></span><span class="lbl">داشبورد</span></button>
+      <button data-p="inbox"><span class="ic"></span><span class="lbl">کارتابل</span></button>
+      <button class="group-h" aria-expanded="true" data-g="g1"><span>بچ‌رکوردها</span><span class="chev">⌄</span></button>
+      <div class="group-body" id="g1">
+        <button data-p="list"><span class="ic"></span><span class="lbl">فهرست بچ‌ها</span></button>
+        <button data-p="editor"><span class="ic"></span><span class="lbl">ورود از Word</span></button>
+      </div>
+      <button class="group-h" aria-expanded="true" data-g="g2"><span>کیفیت</span><span class="chev">⌄</span></button>
+      <div class="group-body" id="g2">
+        <button data-p="complaints"><span class="ic"></span><span class="lbl">شکایات</span></button>
+        <button data-p="list"><span class="ic"></span><span class="lbl">پایش</span></button>
+      </div>
+    </div>
+  </aside>
+  <main><div class="page" id="page"></div></main>
+</div>
+</div>
+<dialog id="dlg" aria-labelledby="dlg-t">
+  <div class="dlg-h" id="dlg-t">صدور بچ تازه</div>
+  <div class="dlg-b">
+    <label>شمارهٔ بچ<br><input id="bn" placeholder="مثلاً COT5030107"></label>
+    <div id="f1"><label>تعداد<br><input id="qty" inputmode="numeric"></label><div class="err">تعداد را وارد کنید.</div></div>
+  </div>
+  <div class="dlg-f"><button class="btn btn-primary" id="dlg-ok">ادامه</button><button class="btn" id="dlg-x">انصراف</button></div>
+</dialog>
+<div class="toast" id="toast" hidden role="status">پیش‌نویس ذخیره شد</div>
+
+<script>
+const fa = n => n.toLocaleString('fa-IR');
+const root = document.getElementById('root'), page = document.getElementById('page');
+const data = {API:{kpi:[128,14,6,97],trend:[40,52,47,61,58,72],bars:[86,64,41]},FIN:{kpi:[37,4,2,92],trend:[12,18,15,20,24,22],bars:[58,33,20]}};
+let division='API', current='dash';
+const order=['dash','inbox','list','editor','complaints'];
+const reduce=()=>root.classList.contains('rm')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dry=()=>root.classList.contains('dry');
+
+function countUp(el,to){
+  if(dry()||reduce()){el.textContent=fa(to);return}
+  const from=Number(el.dataset.v||0), t0=performance.now(), d=600;
+  el.dataset.v=to;
+  (function tick(t){const k=Math.min(1,(t-t0)/d), e=1-Math.pow(1-k,4);
+    el.textContent=fa(Math.round(from+(to-from)*e)); if(k<1) requestAnimationFrame(tick)})(t0);
+}
+function linePath(v){const w=300,h=110,mx=Math.max(...v)*1.15;
+  const p=v.map((y,i)=>[w-i*(w/(v.length-1)),h-(y/mx)*h]);
+  let d=`M${p[0][0]},${p[0][1]}`;for(let i=1;i<p.length;i++){const [x0,y0]=p[i-1],[x1,y1]=p[i],cx=(x0+x1)/2;d+=` C${cx},${y0} ${cx},${y1} ${x1},${y1}`}
+  return {d,p,area:d+` L0,${h} L${w},${h} Z`}}
+function dashboard(firstLoad){
+  const D=data[division], L=linePath(D.trend);
+  const anim=firstLoad&&!dry()?'animate':'';
+  return `<h1>داشبورد مدیریتی</h1><p class="sub">بخش ${division==='API'?'API':'Finish'} — شش ماه اخیر</p>
+  <div class="grid kpis">${['بچ‌های صادرشده','در انتظار تأیید','نیازمند اقدام','نرخ پذیرش ٪'].map((l,i)=>
+    `<button class="card kpi"><div class="lab">${l}</div><div class="num" data-k="${i}">${fa(dry()||!firstLoad?D.kpi[i]:0)}</div></button>`).join('')}</div>
+  <div class="grid cards ${anim}" id="charts">
+    <div class="card"><h3>روند صدور</h3><svg viewBox="-8 -8 316 130"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#315B89" stop-opacity=".25"/><stop offset="1" stop-color="#315B89" stop-opacity="0"/></linearGradient></defs>
+      <path class="area" d="${L.area}"/><path class="line" d="${L.d}" style="--len:520"/>${L.p.map((q,i)=>`<circle class="pt" cx="${q[0]}" cy="${q[1]}" r="5" style="--i:${i}"/>`).join('')}</svg></div>
+    <div class="card"><h3>وضعیت بچ‌ها</h3><svg viewBox="0 0 120 120" style="max-width:170px;margin:auto">
+      ${[[.55,'#315B89'],[.25,'#16845B'],[.2,'#D99A26']].reduce((a,[f,c],i)=>{const C=2*Math.PI*44, len=f*C;a.s+=`<circle class="arc" cx="60" cy="60" r="44" fill="none" stroke="${c}" stroke-width="16" style="--len:${len};--i:${i}" stroke-dasharray="${len} 999" transform="rotate(${-90+a.off*360} 60 60)"/>`;a.off+=f;return a},{s:'',off:0}).s}</svg></div>
+    <div class="card"><h3>عملکرد خطوط</h3>${['خط قرص','خط کپسول','خط شربت'].map((n,i)=>`<div>${n} <small style="color:#64748B">${fa(D.bars[i])}٪</small><div class="bar" style="width:${D.bars[i]}%;--i:${i}"></div></div>`).join('')}</div>
+  </div>
+  <details class="acc"><summary>شاخص‌های کلیدی (بخش جمع‌شو)</summary><div class="in">باز و بسته شدن نرم با ارتفاع واقعی محتوا، بی برش و پرش.</div></details>
+  <div class="note">در نسخهٔ پیشنهادی نمودارها فقط در اولین نمایش یا تغییر داده رسم می‌شوند؛ برگشت به داشبورد دوباره منتظرتان نمی‌گذارد.</div>`;
+}
+function table(title){
+  const rows=[['COT5030106','قرص کوتریموکسازول','در انتظار QA',0],['COT5030105','قرص کوتریموکسازول','تأییدشده',1],['AMX2210044','کپسول آموکسی‌سیلین','پیش‌نویس',2],['PAR1180012','شربت پاراستامول','تأییدشده',1],['IBU4410031','قرص ایبوپروفن','در انتظار QA',0],['MET3320017','قرص متفورمین','پیش‌نویس',2],['CET5510008','قرص ستیریزین','تأییدشده',1]];
+  const chip=[['#FFF7E6','#8A5A0C','#F3D9A4'],['#EAF6F0','#0F6646','#BFE3D1'],['#EEF3F9','#17365D','#DCE6F2']];
+  return `<h1>${title}</h1><p class="sub">ردیف‌ها با تأخیر کوتاه می‌آیند؛ کل فهرست زیر ۲۰۰ میلی‌ثانیه کامل است.</p>
+  <div class="tabs" role="tablist" id="tabs"><span class="ul"></span><button role="tab" aria-selected="true">همه</button><button role="tab" aria-selected="false">در انتظار</button><button role="tab" aria-selected="false">تأییدشده</button></div>
+  <div class="row" style="margin-bottom:12px"><button class="btn btn-primary" id="open-dlg">＋ صدور بچ</button>
+   <div class="menu-wrap"><button class="btn" id="menu-btn" aria-expanded="false">⋯ بیشتر</button><div class="menu" id="menu" hidden><button>اصلاح نام</button><button>جابه‌جایی خط</button><button>خروجی اکسل</button></div></div>
+   <button class="btn" id="save">ذخیره</button><button class="btn" id="newitem">کار تازه در کارتابل</button></div>
+  <table class="rows-in"><thead><tr><th>شمارهٔ بچ</th><th>محصول</th><th>وضعیت</th></tr></thead><tbody>
+  ${rows.map((r,i)=>`<tr style="--r:${i+1}"><td style="font-family:monospace">${r[0]}</td><td>${r[1]}</td><td><span class="chip" style="background:${chip[r[3]][0]};color:${chip[r[3]][1]};border-color:${chip[r[3]][2]}">${r[2]}</span></td></tr>`).join('')}
+  </tbody></table>`;
+}
+function loading(){return `<h1>ورود از Word</h1><p class="sub">در حال خواندن فایل… (اسکلت به‌جای صفحهٔ خالی)</p><div class="card sk-anim">${'<div class="sk" style="width:90%"></div><div class="sk" style="width:70%"></div><div class="sk" style="width:80%"></div>'.repeat(2)}</div>`}
+const seen=new Set();
+function render(p){
+  const first=!seen.has(p+division); seen.add(p+division);
+  page.innerHTML = p==='dash'?dashboard(first): p==='inbox'?table('کارتابل'): p==='list'?table('فهرست بچ‌ها'): p==='editor'?loading(): table('شکایات');
+  if(p==='dash'){page.querySelectorAll('.num').forEach((el,i)=>{ if(first&&!dry()){el.dataset.v=0;countUp(el,data[division].kpi[i])} else el.dataset.v=data[division].kpi[i]})}
+  wirePage();
+}
+function go(p){
+  if(p===current) return;
+  const dir=order.indexOf(p)<order.indexOf(current)?'dir-up':'';
+  current=p; movePill();
+  if(dry()){ render(p); page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter'); return }
+  if(!document.startViewTransition){ render(p); return }
+  document.documentElement.classList.toggle('dir-up',!!dir);
+  document.startViewTransition(()=>render(p)).finished.finally(()=>page.querySelector('h1')?.focus?.());
+}
+function movePill(){
+  const nav=document.getElementById('nav'), pill=document.getElementById('pill');
+  nav.querySelectorAll('[data-p]').forEach(b=>b.removeAttribute('aria-current'));
+  const all=[...nav.querySelectorAll(`[data-p="${current}"]`)], b=all.find(x=>!x.closest('.group-body.closed'))||all[0];
+  b.setAttribute('aria-current','page');
+  const visible=!b.closest('.group-body.closed');
+  pill.style.opacity=visible?1:0;
+  pill.style.top=b.offsetTop+'px'; pill.style.height=b.offsetHeight+'px';
+}
+document.getElementById('nav').addEventListener('click',e=>{
+  const g=e.target.closest('.group-h');
+  if(g){const open=g.getAttribute('aria-expanded')==='true';g.setAttribute('aria-expanded',!open);document.getElementById(g.dataset.g).classList.toggle('closed',open);
+    const step=()=>movePill(); if(dry()) step(); else { const t0=performance.now(); (function f(t){step(); if(t-t0<260) requestAnimationFrame(f)})(t0) } return}
+  const b=e.target.closest('[data-p]'); if(b) go(b.dataset.p);
+});
+document.getElementById('fold').onclick=()=>{document.getElementById('side').classList.toggle('folded')};
+// division switch
+const sw=document.getElementById('div-switch');
+function moveThumb(){const on=sw.querySelector('[aria-pressed=true]'),t=sw.querySelector('.thumb');t.style.insetInlineStart=(sw.offsetWidth-on.offsetLeft-on.offsetWidth)+'px';t.style.width=on.offsetWidth+'px'}
+sw.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.getAttribute('aria-pressed')==='true')return;
+  sw.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));moveThumb();division=b.dataset.d;
+  if(current!=='dash'||dry()){render(current);return}
+  // dashboard: numbers glide to the new values, charts redraw; layout does not jump
+  page.querySelector('.sub').textContent=`بخش ${division==='API'?'API':'Finish'} — شش ماه اخیر`;
+  page.querySelectorAll('.num').forEach((el,i)=>countUp(el,data[division].kpi[i]));
+  const ch=page.querySelector('#charts'), tmp=document.createElement('div'); tmp.innerHTML=dashboard(true);
+  ch.replaceWith(tmp.querySelector('#charts'));
+});
+function wirePage(){
+  const tabs=page.querySelector('#tabs');
+  if(tabs){const ul=tabs.querySelector('.ul');const place=()=>{const s=tabs.querySelector('[aria-selected=true]');ul.style.insetInlineStart=(tabs.offsetWidth-s.offsetLeft-s.offsetWidth)+'px';ul.style.width=s.offsetWidth+'px'};place();
+    tabs.onclick=e=>{const b=e.target.closest('button');if(!b)return;tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));place();
+      const tb=page.querySelector('table');tb.classList.remove('rows-in');void tb.offsetWidth;tb.classList.add('rows-in')}}
+  const od=page.querySelector('#open-dlg'); if(od) od.onclick=()=>document.getElementById('dlg').showModal();
+  const mb=page.querySelector('#menu-btn'), m=page.querySelector('#menu');
+  if(mb){mb.onclick=()=>{m.hidden=!m.hidden;mb.setAttribute('aria-expanded',!m.hidden)}}
+  const sv=page.querySelector('#save'); if(sv) sv.onclick=()=>{const t=document.getElementById('toast');t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2200)};
+  const ni=page.querySelector('#newitem'); if(ni) ni.onclick=()=>{const b=document.getElementById('badge');b.textContent=fa(Number(b.dataset.n=(+b.dataset.n||5)+1));if(!dry()&&!reduce()){b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}};
+}
+document.getElementById('dlg-x').onclick=()=>document.getElementById('dlg').close();
+document.getElementById('dlg-ok').onclick=()=>{const f=document.getElementById('f1');if(!document.getElementById('qty').value){f.classList.add('field-err');f.classList.remove('shake');void f.offsetWidth;if(!reduce())f.classList.add('shake')}else document.getElementById('dlg').close()};
+document.getElementById('qty').oninput=()=>document.getElementById('f1').classList.remove('field-err');
+// demo toggles
+function seg(a,b,fn){a.onclick=()=>{a.setAttribute('aria-pressed',true);b.setAttribute('aria-pressed',false);fn(true)};b.onclick=()=>{b.setAttribute('aria-pressed',true);a.setAttribute('aria-pressed',false);fn(false)}}
+seg(document.getElementById('v-new'),document.getElementById('v-dry'),on=>{root.classList.toggle('dry',!on);document.body.classList.toggle('dry',!on);seen.clear();render(current)});
+seg(document.getElementById('rm-on'),document.getElementById('rm-off'),on=>{root.classList.toggle('rm',on);document.body.classList.toggle('rm',on);seen.clear();render(current)});
+render('dash'); requestAnimationFrame(()=>{movePill();moveThumb()});
+addEventListener('resize',()=>{movePill();moveThumb()});
+</script>
+</body>
+</html>

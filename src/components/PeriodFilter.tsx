@@ -1,0 +1,127 @@
+import React, { useState } from 'react';
+import { ReportPeriod } from '../domain/reportSeries';
+import { mergeParams, periodFromParams, periodParams, ReportParams, ReportParamsPatch } from '../domain/reportParams';
+import { toPersianDigits } from '../utils/pagination';
+import { getTodayJalaliParts, SHAMSI_MONTHS } from '../utils/shamsiDate';
+import { ShamsiDatePicker } from './ShamsiDatePicker';
+
+/**
+ * The report period, chosen as a Shamsi year, quarter, month or a from–to range. Returns the
+ * period and its controls, laid out for the filter row of a report page. Given the page's
+ * address filters, the period is kept there (domain/reportParams.ts); otherwise in the page.
+ */
+export function usePeriodFilter(
+  years: number[],
+  link?: { params: ReportParams; onParams: (patch: ReportParamsPatch) => void },
+  /** `rolling`: offer the last twelve months, and open on them (the dashboard) */
+  options: { rolling?: boolean } = {}
+): { period: ReportPeriod; controls: React.ReactNode } {
+  const today = getTodayJalaliParts();
+  const [own, setOwn] = useState<ReportParams>({});
+  const params = link?.params ?? own;
+  const fallback: ReportPeriod['kind'] = options.rolling ? 'LAST12' : 'YEAR';
+  const period = periodFromParams(params, today, fallback);
+  const setPeriod = (next: ReportPeriod) =>
+    link ? link.onParams(periodParams(next, fallback)) : setOwn((p) => mergeParams(p, periodParams(next, fallback)));
+  const { kind } = period;
+  const jy = 'jy' in period ? period.jy : today.jy;
+  const quarter = period.kind === 'QUARTER' ? period.quarter : (Math.max(1, Math.ceil(today.jm / 3)) as 1 | 2 | 3 | 4);
+  const jm = period.kind === 'MONTH' ? period.jm : today.jm;
+  const setKind = (k: ReportPeriod['kind']) =>
+    setPeriod(
+      k === 'LAST12'
+        ? { kind: k, jy: today.jy, jm: today.jm }
+        : k === 'YEAR'
+          ? { kind: k, jy }
+          : k === 'QUARTER'
+            ? { kind: k, jy, quarter }
+            : k === 'MONTH'
+              ? { kind: k, jy, jm }
+              : periodFromParams({ p: 'range' }, today)
+    );
+  const setJy = (y: number) => setPeriod(period.kind === 'RANGE' || period.kind === 'LAST12' ? period : { ...period, jy: y });
+  const setQuarter = (q: 1 | 2 | 3 | 4) => setPeriod({ kind: 'QUARTER', jy, quarter: q });
+  const setJm = (m: number) => setPeriod({ kind: 'MONTH', jy, jm: m });
+  const fromFa = period.kind === 'RANGE' ? period.fromFa : '';
+  const toFa = period.kind === 'RANGE' ? period.toFa : '';
+  const setFromFa = (v: string) => setPeriod({ kind: 'RANGE', fromFa: v || `${today.jy}/01/01`, toFa });
+  const setToFa = (v: string) => setPeriod({ kind: 'RANGE', fromFa, toFa: v || `${today.jy}/${today.jm}/${today.jd}` });
+
+  const controls = (
+    <>
+      <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg" role="radiogroup" aria-label="نوع بازه">
+        {(
+          [
+            ...(options.rolling ? ([['LAST12', '۱۲ ماه اخیر']] as const) : []),
+            ['YEAR', 'سال'],
+            ['QUARTER', 'فصل'],
+            ['MONTH', 'ماه'],
+            ['RANGE', 'بازهٔ دلخواه'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            onClick={() => setKind(k)}
+            className={`h-8 px-3 pointer-coarse:min-w-11 rounded-lg font-semibold cursor-pointer ${kind === k ? 'bg-white text-brand-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {kind !== 'RANGE' && kind !== 'LAST12' && (
+        <label className="space-y-1">
+          <span className="label">سال</span>
+          <select value={jy} onChange={(e) => setJy(Number(e.target.value))} className="field h-8 w-24">
+            {[...new Set([today.jy, ...years])]
+              .sort((a, b) => b - a)
+              .map((y) => (
+                <option key={y} value={y}>
+                  {toPersianDigits(y)}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {kind === 'QUARTER' && (
+        <label className="space-y-1">
+          <span className="label">فصل</span>
+          <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)} className="field h-8 w-28">
+            {['بهار', 'تابستان', 'پاییز', 'زمستان'].map((q, i) => (
+              <option key={q} value={i + 1}>
+                {q}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kind === 'MONTH' && (
+        <label className="space-y-1">
+          <span className="label">ماه</span>
+          <select value={jm} onChange={(e) => setJm(Number(e.target.value))} className="field h-8 w-32">
+            {SHAMSI_MONTHS.map((m) => (
+              <option key={m.number} value={m.number}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kind === 'RANGE' && (
+        <>
+          <label className="space-y-1">
+            <span className="label">از</span>
+            <ShamsiDatePicker value={fromFa} onChange={(v) => setFromFa(v)} compact />
+          </label>
+          <label className="space-y-1">
+            <span className="label">تا</span>
+            <ShamsiDatePicker value={toFa} onChange={(v) => setToFa(v)} compact />
+          </label>
+        </>
+      )}
+    </>
+  );
+  return { period, controls };
+}

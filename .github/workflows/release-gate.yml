@@ -1,0 +1,68 @@
+name: QA release gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-gate:
+    name: QA release gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ebpr_ci
+          POSTGRES_PASSWORD: ci_synthetic_only
+          POSTGRES_DB: ebpr_ci_ui
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ebpr_ci -d ebpr_ci_ui"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgres://ebpr_ci:ci_synthetic_only@127.0.0.1:5432/ebpr_ci_ui
+      TEST_DATABASE_URL: postgres://ebpr_ci:ci_synthetic_only@127.0.0.1:5432/postgres
+      QA_CI_PASSWORD: CI-only-ReleaseGate-2026!
+      APP_BASE_URL: http://127.0.0.1:3001
+      A11Y_URL: http://127.0.0.1:3001
+      PORT: '3001'
+      SEED_DEMO_DATA: 'false'
+      COOKIE_SECURE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize report for checked-out SHA
+        run: node scripts/qa-release-gate.mjs init
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install from committed lockfile
+        run: bun install --frozen-lockfile
+      - name: Install isolated Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Run release suites
+        run: node scripts/qa-release-gate.mjs run
+      - name: Write final report and enforce gate
+        if: always()
+        run: node scripts/qa-release-gate.mjs finalize
+      - name: Upload report even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-release-gate-${{ github.sha }}
+          path: |
+            qa-artifacts/summary.json
+            qa-artifacts/summary.md
+            qa-artifacts/rtl-role-matrix.json
+          if-no-files-found: error
