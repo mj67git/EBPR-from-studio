@@ -30,16 +30,25 @@ export function createApp(deps: { db: Db; config: ServerConfig; renderPdf: PdfRe
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
 
-  // A disconnect during an active response is otherwise invisible to Express's error handler.
-  // Log only a route family, never record IDs, query strings, cookies or response bodies.
+  // Log early disconnects and slow requests (>= 500ms) using only a route family, never record IDs,
+  // query strings, cookies or response bodies.
+  const SLOW_REQUEST_MS = 500;
   app.use((req, res, next) => {
     const started = Date.now();
     const family = req.path.split('/').slice(0, 3).join('/');
     res.once('close', () => {
-      if (res.writableFinished) return;
-      console.warn('[http] response closed early', JSON.stringify({
-        method: req.method, family, status: res.statusCode, elapsedMs: Date.now() - started,
-      }));
+      const elapsedMs = Date.now() - started;
+      if (!res.writableFinished) {
+        console.warn('[http] response closed early', JSON.stringify({
+          method: req.method, family, status: res.statusCode, elapsedMs,
+        }));
+        return;
+      }
+      if (elapsedMs >= SLOW_REQUEST_MS) {
+        console.warn('[http] slow request', JSON.stringify({
+          method: req.method, family, status: res.statusCode, elapsedMs,
+        }));
+      }
     });
     next();
   });

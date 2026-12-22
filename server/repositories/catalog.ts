@@ -27,6 +27,80 @@ export async function listMbrs(db: Queryable): Promise<MasterBatchRecord[]> {
   return rows.map(withVersion);
 }
 
+/** Lightweight scalar fields extracted without deserializing full recipe JSONB blobs */
+export interface MbrMetadata {
+  id: string;
+  productId: string;
+  version: number;
+  unitId: MasterBatchRecord['unitId'];
+  code: string;
+  nameFa: string;
+  reprocessOfProductId?: string;
+  blendOfProductId?: string;
+}
+
+interface MbrMetadataRow {
+  id: string;
+  product_id: string;
+  version: number;
+  unit_id: MasterBatchRecord['unitId'];
+  code: string;
+  name_fa: string;
+  reprocess_of_product_id: string | null;
+  blend_of_product_id: string | null;
+}
+
+const toMbrMetadata = (r: MbrMetadataRow): MbrMetadata => ({
+  id: r.id,
+  productId: r.product_id,
+  version: r.version,
+  unitId: r.unit_id,
+  code: r.code,
+  nameFa: r.name_fa,
+  ...(r.reprocess_of_product_id ? { reprocessOfProductId: r.reprocess_of_product_id } : {}),
+  ...(r.blend_of_product_id ? { blendOfProductId: r.blend_of_product_id } : {}),
+});
+
+const MBR_METADATA_SELECT = `
+  SELECT id,
+         product_id,
+         version,
+         content->>'unitId' AS unit_id,
+         content->>'code' AS code,
+         content->>'nameFa' AS name_fa,
+         content->>'reprocessOfProductId' AS reprocess_of_product_id,
+         content->>'blendOfProductId' AS blend_of_product_id
+    FROM mbrs`;
+
+export async function productExists(db: Queryable, productId: string): Promise<boolean> {
+  const { rows } = await db.query('SELECT 1 FROM mbrs WHERE product_id = $1 LIMIT 1', [productId]);
+  return rows.length > 0;
+}
+
+export async function findMbrByCode(db: Queryable, code: string): Promise<{ code: string; nameFa: string } | undefined> {
+  const { rows } = await db.query<{ code: string; name_fa: string }>(
+    `SELECT content->>'code' AS code, content->>'nameFa' AS name_fa
+       FROM mbrs
+      WHERE upper(btrim(content->>'code')) = upper(btrim($1))
+      LIMIT 1`,
+    [code]
+  );
+  return rows[0] ? { code: rows[0].code, nameFa: rows[0].name_fa } : undefined;
+}
+
+export async function getProductMbrMetadata(db: Queryable, productId: string): Promise<MbrMetadata[]> {
+  const { rows } = await db.query<MbrMetadataRow>(
+    `${MBR_METADATA_SELECT} WHERE product_id = $1 ORDER BY version`,
+    [productId]
+  );
+  return rows.map(toMbrMetadata);
+}
+
+export async function listMbrMetadata(db: Queryable): Promise<MbrMetadata[]> {
+  const { rows } = await db.query<MbrMetadataRow>(`${MBR_METADATA_SELECT} ORDER BY product_id, version`);
+  return rows.map(toMbrMetadata);
+}
+
 /** Recipe content of an MBR version (about 22 KB of its ~23); left out of the catalog list and loaded when it is opened */
 export const MBR_CONTENT_FIELDS = ['bomItems', 'manufacturingSteps', 'packagingMaterials', 'ipqcTests', 'reconciliationRows', 'finalPackContainers', 'extraForms', 'fixedPages'] as const;
 
