@@ -1,3 +1,4 @@
+import compression from 'compression';
 import express from 'express';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,8 +46,20 @@ async function main() {
 
   let viteServer: { close(): Promise<void> } | null = null;
   if (initialConfig.isProduction) {
-    app.use(express.static(DIST_DIR, { index: false }));
+    const assetsDir = path.join(DIST_DIR, 'assets');
+    app.use(compression());
+    app.use(express.static(DIST_DIR, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.startsWith(assetsDir + path.sep)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    }));
     app.get(/^\/(?!api\/).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
   } else {
