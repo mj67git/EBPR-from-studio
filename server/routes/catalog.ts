@@ -572,7 +572,7 @@ export function catalogRoutes(
     route(async (req, res) => {
       const mbr = await getMbr(db, req.params.id);
       const label = `${mbr.code}_MBR-v${mbr.version}_SPECIMEN`;
-      const pages = await sendPdf(res, () => renderPdf(buildMbrPreviewDocument(mbr)), label);
+      const pages = await sendPdf(res, (signal) => renderPdf(buildMbrPreviewDocument(mbr), { signal }), label);
       if (pages !== null) {
         await catalog.recordPrint(req.actor!, { type: 'MBR', id: mbr.id, label }, pages);
       }
