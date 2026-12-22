@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const dir = resolve('qa-artifacts');
 const reportFile = resolve(dir, 'summary.json');
-const suites = ['lint', 'unit', 'integration', 'build', 'print', 'a11y', 'rtl-role-matrix'];
+const suites = ['lint', 'unit', 'integration', 'build', 'bundle-budget', 'print', 'a11y', 'rtl-role-matrix'];
 const sha = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const runUrl = process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY
   ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null;
@@ -79,6 +79,7 @@ if (process.argv[2] === 'init') {
   basic('build', 'npm', ['run', 'build']);
   const built = read().suites.build.ok;
   if (built) {
+    basic('bundle-budget', 'npm', ['run', 'check:budget']);
     const r = command('print', 'npm', ['run', 'test:print']);
     const pass = (r.output.match(/^PASS\s+/gm) ?? []).length;
     const fail = (r.output.match(/^FAIL\s+/gm) ?? []).length;
@@ -108,7 +109,7 @@ if (process.argv[2] === 'init') {
         server.kill('SIGTERM');
       }
     } else for (const name of ['a11y', 'rtl-role-matrix']) record(name, { ok: false, pass: 0, fail: 1, skip: 0, reason: 'Synthetic UI setup failed' });
-  } else for (const name of ['print', 'a11y', 'rtl-role-matrix']) record(name, { ok: false, pass: 0, fail: 1, skip: 0, reason: 'Build failed' });
+  } else for (const name of ['bundle-budget', 'print', 'a11y', 'rtl-role-matrix']) record(name, { ok: false, pass: 0, fail: 1, skip: 0, reason: 'Build failed' });
 } else if (process.argv[2] === 'finalize') {
   const report = read();
   for (const name of suites) if (!report.suites[name]) report.suites[name] = { ok: false, pass: 0, fail: 1, skip: 0, reason: 'Suite did not run' };

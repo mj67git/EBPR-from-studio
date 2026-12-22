@@ -15,7 +15,8 @@
     "test:print": "tsx scripts/verify-print-layout.ts",
     "test:gmp01-pdf": "tsx scripts/verify-gmp01-real-pdf.ts",
     "test:a11y": "tsx scripts/verify-a11y.ts",
-    "build:vercel": "tsx scripts/build-vercel.ts"
+    "build:vercel": "tsx scripts/build-vercel.ts",
+    "check:budget": "node scripts/check-bundle-budget.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
