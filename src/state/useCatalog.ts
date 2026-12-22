@@ -103,19 +103,36 @@ export function useCatalog() {
 
   /** Full catalog reads so far: what is read alongside the catalog follows it */
   const [loads, setLoads] = useState(0);
+  const reloadPending = useRef<Promise<void> | null>(null);
+  const reloadQueued = useRef(false);
   const reload = useCallback(async () => {
-    try {
-      const [data, settings] = await Promise.all([
-        api<CatalogData>('GET', fullyLoadedRef.current ? '/catalog' : '/catalog?batches=none'),
-        api<CatalogSettings>('GET', '/settings'),
-      ]);
-      // The catalog lists MBR and batch summaries; keep the full content already loaded when it is unchanged
-      setStore((prev) => reloadedStore(prev, data, settings, (id) => dirtyDrafts.current.has(id)));
-      setLoadError(null);
-      setLoads((n) => n + 1);
-    } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : 'خطا در بارگذاری اطلاعات.');
+    if (reloadPending.current) {
+      // Queue one trailing refresh so a caller after a mutation still observes fresh server state
+      reloadQueued.current = true;
+      return reloadPending.current;
     }
+    const runReload = async (): Promise<void> => {
+      try {
+        do {
+          reloadQueued.current = false;
+          const [data, settings] = await Promise.all([
+            api<CatalogData>('GET', fullyLoadedRef.current ? '/catalog' : '/catalog?batches=none'),
+            api<CatalogSettings>('GET', '/settings'),
+          ]);
+          // The catalog lists MBR and batch summaries; keep the full content already loaded when it is unchanged
+          setStore((prev) => reloadedStore(prev, data, settings, (id) => dirtyDrafts.current.has(id)));
+          setLoadError(null);
+          setLoads((n) => n + 1);
+        } while (reloadQueued.current);
+      } catch (err) {
+        setLoadError(err instanceof ApiError ? err.message : 'خطا در بارگذاری اطلاعات.');
+      } finally {
+        reloadPending.current = null;
+      }
+    };
+    const pending = runReload();
+    reloadPending.current = pending;
+    return pending;
   }, []);
 
   useEffect(() => {

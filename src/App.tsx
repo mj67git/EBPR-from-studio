@@ -38,6 +38,10 @@ export default function App() {
     () => (catalog.store && division.shown ? recordsOfUnits(catalog.store, unitsOf([division.shown]).map((u) => u.id)) : catalog.store),
     [catalog.store, division.shown]
   );
+  const shownCatalog = useMemo(
+    () => (!shownStore || shownStore === catalog.store ? catalog : { ...catalog, store: shownStore }),
+    [catalog, shownStore]
+  );
   if (catalog.loadError && !catalog.store) {
     return (
       <div className="min-h-[100dvh] bg-slate-100 flex items-center justify-center p-4" dir="rtl">
@@ -48,7 +52,7 @@ export default function App() {
     );
   }
   if (!catalog.store || !shownStore) return <AppSkeleton />;
-  return <BprWorkspace catalog={shownStore === catalog.store ? catalog : { ...catalog, store: shownStore }} store={shownStore} division={division} />;
+  return <BprWorkspace catalog={shownCatalog} store={shownStore} division={division} />;
 }
 
 /** A screen whose code is still loading: the shape of a page */
