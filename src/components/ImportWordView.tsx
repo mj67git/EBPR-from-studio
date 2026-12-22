@@ -338,8 +338,8 @@ export function ImportWordView({
     setFiles((prev) => [...prev, ...added.map(({ file, key }) => ({ key, name: file.name, status: 'reading' as const }))]);
     setSelectedKey((cur) => cur ?? added[0].key);
     setReadProgress({ done: 0, total: added.length });
-    // The parser is loaded only when this page is used
-    const [{ readDocx }, { parseBprWord }] = await Promise.all([import('../import/docxReader'), import('../import/bprWordImport')]);
+    // The parser runs in a Web Worker (loaded only when this page is used)
+    const { parseBprWordAsync } = await import('../import/parseWordAsync');
     // Fingerprints of the files already in the list, and of those read in this choice
     const seen = new Map(files.filter((f) => f.sha256).map((f) => [f.sha256!, f.name]));
     let done = 0;
@@ -352,7 +352,7 @@ export function ImportWordView({
         const same = seen.get(sha256);
         if (same) throw new Error(`این فایل همان «${same}» است که در فهرست هست؛ فقط یک‌بار وارد می‌شود. این ردیف را از فهرست حذف کنید.`);
         seen.set(sha256, file.name);
-        const result = parseBprWord(readDocx(new Uint8Array(buffer)));
+        const result = await parseBprWordAsync(buffer);
         const form = await initialForm(result);
         const recipe = initialImportRecipe(result, form, await fullBaseOf(form));
         // Imported before? Only a notice: a file may be loaded again on purpose

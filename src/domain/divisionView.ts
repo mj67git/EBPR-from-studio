@@ -20,6 +20,7 @@ export interface LineRecords {
 
 /** Lines of the API division, where every unlinked record belongs */
 const API_UNITS = new Set(PRODUCTION_UNITS.filter((u) => u.division === 'API').map((u) => u.id as string));
+const UNIT_ID_BY_NAME_FA = new Map(PRODUCTION_UNITS.map((u) => [u.nameFa, u.id as string]));
 
 export function recordsOfUnits<T extends LineRecords>(records: T, unitIds: readonly string[]): T {
   const units = new Set(unitIds);
@@ -28,7 +29,6 @@ export function recordsOfUnits<T extends LineRecords>(records: T, unitIds: reado
   const batches = records.batches.filter((b) => units.has(b.unitId));
   const batchUnit = new Map(records.batches.map((b) => [b.id, b.unitId as string]));
   const productUnit = new Map(records.mbrs.map((m) => [m.productId, m.unitId as string]));
-  const unitNamed = (name: string | undefined) => PRODUCTION_UNITS.find((u) => u.nameFa === name?.trim())?.id;
   const shown = (unit: string | undefined) => (unit ? units.has(unit) : unlinkedShown);
   return {
     ...records,
@@ -37,7 +37,8 @@ export function recordsOfUnits<T extends LineRecords>(records: T, unitIds: reado
     complaints: records.complaints.filter((c) => shown(c.batchId ? batchUnit.get(c.batchId) : undefined)),
     changeRequests: records.changeRequests.filter((r) => {
       const product = r.productId ?? r.createdProductId;
-      return shown((product && productUnit.get(product)) || unitNamed(r.requestingUnit));
+      const named = r.requestingUnit ? UNIT_ID_BY_NAME_FA.get(r.requestingUnit.trim()) : undefined;
+      return shown((product && productUnit.get(product)) || named);
     }),
   };
 }
