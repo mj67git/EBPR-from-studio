@@ -36,11 +36,14 @@ import { Db, Queryable, withTransaction } from '../db/pool';
 import { Actor, appendAudit } from '../repositories/audit';
 import {
   ConcurrencyError,
+  findMbrByCode,
   getBatch,
   getMbr,
+  getProductMbrMetadata,
   insertMbr,
-  listMbrs,
+  listMbrMetadata,
   lockProductMbrs,
+  MbrMetadata,
   NotFoundError,
   updateBatch,
   updateMbr,
@@ -149,7 +152,7 @@ export function createProductService(db: Db) {
   /** Checks the product a new reprocess method is for: it exists and is not a method itself */
   const reprocessTarget = async (tx: Queryable, productId?: string): Promise<string | undefined> => {
     if (!productId) return undefined;
-    const versions = (await listMbrs(tx)).filter((m) => m.productId === productId);
+    const versions = await getProductMbrMetadata(tx, productId);
     if (versions.length === 0) throw new NotFoundError('محصول اصلی روش ری‌پروسس پیدا نشد.');
     if (versions.some((m) => m.reprocessOfProductId || m.blendOfProductId)) {
       throw new MbrWorkflowError('روش ری‌پروسس یا مخلوطی فقط برای محصول اصلی تعریف می‌شود، نه برای روش ری‌پروسس یا مخلوطی دیگر.');
@@ -159,12 +162,12 @@ export function createProductService(db: Db) {
 
   /** Production line of a product (its latest version) */
   const lineOf = async (tx: Queryable, productId: string): Promise<ProductionUnitId> => {
-    const versions = (await listMbrs(tx)).filter((m) => m.productId === productId);
+    const versions = await getProductMbrMetadata(tx, productId);
     return versions[versions.length - 1].unitId;
   };
 
   /** Two products of one line never share a Persian name: the batch list groups by it */
-  const assertNameFree = (mbrs: MasterBatchRecord[], candidate: { productId?: string; unitId: ProductionUnitId; nameFa: string }) => {
+  const assertNameFree = (mbrs: MbrMetadata[], candidate: { productId?: string; unitId: ProductionUnitId; nameFa: string }) => {
     const other = productNamedOnLine(mbrs, candidate);
     if (!other) return;
     const line = PRODUCTION_UNITS.find((u) => u.id === candidate.unitId)?.nameFa ?? candidate.unitId;
@@ -195,7 +198,7 @@ export function createProductService(db: Db) {
         // A reprocess / blending method always lives on its product's line
         const baseOf = reprocessOf ?? blendOf;
         const unitId = baseOf ? await lineOf(tx, baseOf) : input.unitId;
-        assertNameFree(await listMbrs(tx), { unitId, nameFa: input.nameFa });
+        assertNameFree(await listMbrMetadata(tx), { unitId, nameFa: input.nameFa });
         const draft = {
           ...createNewProductMbr(
             template,
@@ -265,7 +268,7 @@ export function createProductService(db: Db) {
           const next = createDraftVersion(versions, input.target.productId, reason, asRef(actor));
           draft = next.find((m) => !versions.some((v) => v.id === m.id))!;
         } else {
-          const taken = (await listMbrs(tx)).find((m) => m.code.trim().toUpperCase() === input.product.code.trim().toUpperCase());
+          const taken = await findMbrByCode(tx, input.product.code);
           if (taken) {
             throw new MbrWorkflowError(`کد ${input.product.code} برای محصول «${taken.nameFa}» استفاده شده است؛ نسخه جدید آن را بسازید یا کد دیگری وارد کنید.`);
           }
@@ -306,7 +309,7 @@ export function createProductService(db: Db) {
           ...(reprocessOf ? { reprocessOfProductId: reprocessOf } : {}),
           ...(blendOf ? { blendOfProductId: blendOf } : {}),
         };
-        assertNameFree(await listMbrs(tx), draft);
+        assertNameFree(await listMbrMetadata(tx), draft);
         const saved = await insertMbr(tx, draft, actor.userId);
         await appendAudit(tx, actor, {
           action: 'MBR_IMPORTED',
@@ -398,7 +401,7 @@ export function createProductService(db: Db) {
       };
       return signedChange(db, actor, password, request, {
         // The name and line of the draft before the password; the draft itself is checked in the transaction
-        precheck: async () => assertNameFree(await listMbrs(db), current),
+        precheck: async () => assertNameFree(await listMbrMetadata(db), current),
         change: async (tx, sign) => {
           const versions = await lockProductMbrs(tx, current.productId);
           requireReviewedVersion(versions.find((m) => m.id === mbrId), expectedRowVersion);
@@ -430,7 +433,7 @@ export function createProductService(db: Db) {
       if (!reason) throw new MbrWorkflowError('ثبت دلیل انتقال الزامی است.');
       const target = PRODUCTION_UNITS.find((u) => u.id === input.unitId);
       if (!target) throw new MbrWorkflowError('خط تولید مقصد معتبر نیست.');
-      const all = await listMbrs(db);
+      const all = await listMbrMetadata(db);
       const versions = all.filter((m) => m.productId === productId);
       if (versions.length === 0) throw new NotFoundError('محصول پیدا نشد.');
       const latest = versions[versions.length - 1];

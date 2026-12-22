@@ -124,17 +124,35 @@ export async function appendAudit(tx: Queryable, actor: Actor, entry: AuditEntry
   return inserted.rows[0].id;
 }
 
-/** Recomputes the hash chain; returns the id of the first broken entry, if any. */
-export async function verifyAuditChain(db: Queryable): Promise<{ ok: boolean; checked: number; brokenAtId?: string }> {
-  const { rows } = await db.query<AuditRow>('SELECT * FROM audit_log ORDER BY id');
+export const AUDIT_VERIFY_BATCH_SIZE = 1000;
+
+/** Recomputes the hash chain in keyset batches; returns the id of the first broken entry, if any. */
+export async function verifyAuditChain(
+  db: Queryable,
+  batchSize = AUDIT_VERIFY_BATCH_SIZE
+): Promise<{ ok: boolean; checked: number; brokenAtId?: string }> {
+  const limit = Math.max(1, Math.floor(batchSize));
+  let lastId = '0';
   let prevHash = GENESIS_HASH;
-  for (const row of rows) {
-    if (row.prev_hash !== prevHash || entryHash(prevHash, row) !== row.hash) {
-      return { ok: false, checked: rows.length, brokenAtId: row.id };
+  let checked = 0;
+
+  while (true) {
+    const { rows } = await db.query<AuditRow>(
+      'SELECT * FROM audit_log WHERE id > $1::bigint ORDER BY id ASC LIMIT $2',
+      [lastId, limit]
+    );
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      checked += 1;
+      if (row.prev_hash !== prevHash || entryHash(prevHash, row) !== row.hash) {
+        return { ok: false, checked, brokenAtId: row.id };
+      }
+      prevHash = row.hash;
+      lastId = row.id;
     }
-    prevHash = row.hash;
+    if (rows.length < limit) break;
   }
-  return { ok: true, checked: rows.length };
+  return { ok: true, checked };
 }
 
 /** How long a full check of the chain stands for the dashboard before it is done again */

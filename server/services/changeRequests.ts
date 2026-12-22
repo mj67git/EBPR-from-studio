@@ -13,7 +13,7 @@ import { MasterBatchRecord } from '../../src/types/bpr';
 import { getTodayJalaliParts } from '../../src/utils/shamsiDate';
 import { Db, Queryable, withTransaction } from '../db/pool';
 import { Actor, appendAudit } from '../repositories/audit';
-import { listMbrs, NotFoundError } from '../repositories/catalog';
+import { NotFoundError, productExists } from '../repositories/catalog';
 import {
   findChangeRequestByMbr,
   getChangeRequest,
@@ -107,7 +107,7 @@ export function createChangeRequestService(db: Db) {
     async register(actor: Actor, input: unknown): Promise<ChangeRequest> {
       const fields = sanitizeChangeRequestFields(input);
       return withTransaction(db, async (tx) => {
-        if (fields.productId && !(await listMbrs(tx)).some((m) => m.productId === fields.productId)) {
+        if (fields.productId && !(await productExists(tx, fields.productId))) {
           throw new NotFoundError('محصول انتخاب‌شده پیدا نشد.');
         }
         const shamsiYear = getTodayJalaliParts().jy;
