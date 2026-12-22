@@ -360,8 +360,8 @@ export function useWorkspace(catalog: Catalog, store: CatalogStore, shownDivisio
     [batches, productFamilies, catalog.store?.complaints, catalog.store?.changeRequests, prints, can]
   );
 
-  // Screens loaded on first use are fetched in the background once the app has started
-  useEffect(() => preloadViews(), []);
+  // Screens loaded on first use are fetched in the background once the app has started (only those permitted)
+  useEffect(() => preloadViews(access.mayOpen, can('mbr.edit')), []);
 
   // ---- Address of the screen (domain/navigation.ts turns the place into a route, route.ts into text) ----
   /** The records an address can name */
