@@ -96,7 +96,7 @@ export const SignatureDialog: React.FC<SignatureDialogProps> = ({ meaning, onSig
             انصراف
           </button>
           <button type="submit" disabled={busy || !password} className="btn btn-sign">
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4 btn-sign-icon" aria-hidden="true" />}
+            {busy ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <PenLine className="w-4 h-4 btn-sign-icon" aria-hidden="true" />}
             امضا و ثبت
           </button>
         </FormFooter>

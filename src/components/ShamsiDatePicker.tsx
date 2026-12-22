@@ -259,12 +259,13 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           onClick={() => setIsOpen((prev) => !prev)}
-          className={`w-full flex items-center justify-between gap-2 bg-white border ${invalid ? 'border-red-600' : 'border-slate-300'} ${borderFocusClass} rounded-lg transition-colors cursor-pointer text-right ${
+          className={`flex-1 min-w-0 flex items-center justify-between gap-2 bg-white border ${invalid ? 'border-red-600' : 'border-slate-300'} ${borderFocusClass} rounded-lg transition-colors cursor-pointer text-start ${
             compact ? 'min-h-9 px-2 py-1 text-xs' : 'min-h-9 px-2.5 py-1.5 text-xs'
           } ${isOpen ? 'ring-2 ring-brand-500/20 border-brand-700' : ''}`}
         >
           <span className="flex items-center gap-1.5 min-w-0">
             <Calendar
+              aria-hidden="true"
               className={`w-3.5 h-3.5 shrink-0 ${
                 value
                   ? accentColor === 'teal'
@@ -281,27 +282,28 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
               <span className="text-slate-600 font-normal truncate">{placeholder}</span>
             )}
           </span>
-
-          {value && allowClear && (
-            <span
-              onClick={handleClear}
-              className="p-0.5 text-slate-500 hover:text-red-600 rounded hover:bg-red-50 transition-colors"
-              title="پاک کردن تاریخ"
-            >
-              <X className="w-3 h-3" />
-            </span>
-          )}
         </button>
+        {value && allowClear && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="shrink-0 grid place-items-center w-8 h-9 text-slate-500 hover:text-red-700 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+            aria-label="پاک کردن تاریخ"
+            title="پاک کردن تاریخ"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* Optional Automatic Gregorian Equivalent Subtext */}
       {showGregorianSubtext && committedGregorianStr && (
-        <div className="mt-1 flex items-center justify-between text-xs text-slate-600 bg-brand-50/70 border border-brand-200/70 rounded px-2 py-0.5">
+        <div className="mt-1 flex items-center justify-between text-xs text-slate-600 bg-brand-50/70 border border-brand-200/70 rounded-lg px-2 py-0.5">
           <span className="flex items-center gap-1 font-semibold text-brand-900">
-            <Globe className="w-3 h-3 text-brand-700" />
+            <Globe className="w-3 h-3 text-brand-700" aria-hidden="true" />
             <span>تاریخ میلادی صفحه اول:</span>
           </span>
-          <span className="font-mono-num font-extrabold text-brand-900" dir="ltr">
+          <span className="font-mono-num font-bold text-brand-900" dir="ltr">
             {committedGregorianStr}
           </span>
         </div>
@@ -322,21 +324,22 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
               zIndex: 9999,
             }}
             dir="rtl"
-            className="bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden select-none text-slate-900"
+            className="bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden select-none text-slate-900"
           >
             {/* Top Header: Direct Day / Month / Year Selectors */}
             <div className="bg-slate-900 text-white p-3 space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-brand-200">
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>انتخابگر تاریخ شمسی و محاسبه میلادی</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="text-slate-500 hover:text-white p-0.5 rounded cursor-pointer"
+                  aria-label="بستن"
+                  className="text-slate-300 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -416,7 +419,7 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
                 <ChevronRight className="w-4 h-4" />
               </button>
 
-              <div className="text-xs font-extrabold text-slate-900">
+              <div className="text-xs font-bold text-slate-900">
                 {SHAMSI_MONTHS.find((m) => m.number === viewMonth)?.name}{' '}
                 {toPersianDigits(viewYear)}
               </div>
@@ -532,7 +535,7 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
               <button
                 type="button"
                 onClick={() => commitDate(viewYear, viewMonth, clampedDay, true)}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-extrabold text-white bg-brand-900 hover:bg-brand-800 rounded-lg shadow-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-white bg-brand-900 hover:bg-brand-800 rounded-lg shadow-xs transition-colors cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>تأیید و ثبت تاریخ</span>

@@ -150,7 +150,7 @@ export function FormSectionNav({
     <nav
       ref={navRef}
       aria-label="بخش‌های فرم"
-      className="sticky -top-5 z-10 -mx-5 -mt-5 mb-1 px-5 pt-3 pb-2 bg-white/90 backdrop-blur border-b border-slate-100"
+      className="sticky -top-5 z-10 -mx-5 -mt-5 mb-1 px-5 pt-3 pb-2 bg-white/95 border-b border-slate-100"
     >
       <ol className="flex gap-1.5 overflow-x-auto [scrollbar-width:thin]">
         {sections.map((s, i) => (

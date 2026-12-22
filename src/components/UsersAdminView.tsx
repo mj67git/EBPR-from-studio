@@ -15,6 +15,7 @@ import { toPersianDigits } from '../utils/pagination';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { notifySuccess } from './ui/Toast';
 import { confirmDiscard, Dialog, ReasonDialog } from './ui/Dialog';
+import { FormFooter } from './ui/FormLayout';
 import { SignatureDialog } from './SignatureDialog';
 import { isoFa } from '../domain/auditLabels';
 import { adminGuard, selfLockout } from '../domain/accounts';
@@ -392,7 +393,7 @@ export const UsersAdminView: React.FC<{
                         {columns.map((c) => (
                           <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
                         ))}
-                        <th>
+                        <th scope="col">
                           <span className="sr-only">اقدام</span>
                         </th>
                       </tr>
@@ -438,10 +439,11 @@ export const UsersAdminView: React.FC<{
           width="max-w-lg"
           onClose={() => setEdit(null)}
           dirty={editDirty && !busy}
+          bodyClassName="min-h-0 flex-1 flex flex-col"
         >
           {/* Same layout as the other forms: the body scrolls, the buttons stay in view */}
-          <form onSubmit={save} className="flex flex-col max-h-[calc(100dvh-7rem)] text-sm">
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto">
+          <form onSubmit={save} className="min-h-0 flex-1 flex flex-col text-sm">
+            <div className="min-h-0 flex-1 p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto">
               {error && (
                 <ErrorNotice className="sm:col-span-2" onDismiss={() => setError(null)}>
                   {error}
@@ -532,7 +534,7 @@ export const UsersAdminView: React.FC<{
                   : 'ایجاد حساب با امضای الکترونیکی ثبت می‌شود.'}
               </p>
             </div>
-            <div className="shrink-0 flex justify-end gap-2 px-5 py-3 border-t border-slate-100">
+            <FormFooter>
               <button type="button" onClick={() => confirmDiscard(editDirty) && setEdit(null)} className="btn btn-secondary">
                 انصراف
               </button>
@@ -541,10 +543,10 @@ export const UsersAdminView: React.FC<{
                 disabled={busy || !edit.fullName.trim() || edit.roles.length === 0 || !edit.reason.trim() || (!edit.user && !USERNAME.test(edit.username.trim()))}
                 className="btn btn-primary"
               >
-                <Save className="w-4 h-4" />
+                <Save className="w-4 h-4" aria-hidden="true" />
                 ذخیره
               </button>
-            </div>
+            </FormFooter>
           </form>
         </Dialog>
       )}

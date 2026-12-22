@@ -188,8 +188,8 @@ export function StepTableEditor({
       <div role="toolbar" aria-label="ابزار جدول" className="flex flex-wrap items-center gap-y-1 rounded-lg border border-slate-200 bg-white p-1 text-xs">
         {tools.map((t, i) =>
           'group' in t ? (
-            <span key={i} className={`flex items-center self-stretch ${i ? 'mr-1 pr-2 border-r border-slate-200' : ''}`}>
-              {t.group && <span className="text-slate-600 ml-1">{t.group}</span>}
+            <span key={i} className={`flex items-center self-stretch ${i ? 'ms-1 ps-2 border-s border-slate-200' : ''}`}>
+              {t.group && <span className="text-slate-600 me-1">{t.group}</span>}
             </span>
           ) : (
             <button
@@ -204,19 +204,19 @@ export function StepTableEditor({
               title={t.off ?? t.label}
               className={`inline-flex items-center gap-1 h-7 px-1.5 rounded-md border ${
                 t.off
-                  ? 'border-transparent text-slate-400 cursor-not-allowed'
+                  ? 'border-transparent text-slate-500 opacity-70 cursor-not-allowed'
                   : t.pressed
                     ? 'border-brand-300 bg-brand-50 text-brand-800'
                     : `border-transparent text-slate-800 hover:bg-slate-100 ${t.danger ? 'hover:text-red-700' : ''}`
               }`}
             >
-              <t.icon className="w-3.5 h-3.5" />
+              <t.icon className="w-3.5 h-3.5" aria-hidden="true" />
               {t.text && t.label}
             </button>
           )
         )}
         {!plain && (
-          <label className="mr-auto inline-flex items-center gap-1 cursor-pointer select-none text-slate-700 pl-1">
+          <label className="ms-auto inline-flex items-center gap-1 cursor-pointer select-none text-slate-700 ps-1">
             <input
               type="checkbox"
               checked={Boolean(grid.fullWidth)}
@@ -230,7 +230,7 @@ export function StepTableEditor({
       <div className="overflow-x-auto">
         <div className="min-w-[28rem]">
           {/* Width of each column, right to left as printed; the borders between them are dragged */}
-          <div ref={rulerRef} className="relative flex h-5 text-[10.5px] text-slate-600 select-none" dir="ltr">
+          <div ref={rulerRef} className="relative flex h-6 text-xs text-slate-600 select-none" dir="ltr">
             {grid.widths.map((w, i) => (
               <span key={i} className="relative grid place-items-center border-l border-dashed border-slate-300 first:border-l-0" style={{ width: `${w}%` }}>
                 <span className="font-mono-num">{toPersianDigits(Math.round(w))}٪</span>
@@ -384,7 +384,7 @@ function NotesField({ label, lines: value, onChange }: { label: string; lines: s
         value={text}
         onFocus={offer}
         onChange={(e) => write(e.target.value)}
-        className="w-full resize-y border border-slate-300 rounded px-2 py-1 text-xs leading-5 bg-white focus:border-brand-600 outline-none"
+        className="w-full resize-y border border-slate-300 rounded-lg px-2 py-1 text-xs leading-5 bg-white transition-colors focus:border-brand-600 focus:ring-1 focus:ring-brand-600 outline-none"
       />
     </label>
   );

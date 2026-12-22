@@ -117,15 +117,15 @@ export const StepColumnRuler: React.FC<StepColumnRulerProps> = ({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs text-right cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+        className="w-full flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs text-start cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
       >
         <span className="inline-flex items-center gap-1.5 font-bold text-brand-900">
-          <Columns3 className="w-3.5 h-3.5 shrink-0" />
+          <Columns3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           عرض ستون‌های جدول روش ساخت
         </span>
         <span className="inline-flex items-center gap-2">
           <span
-            className={`rounded px-1.5 py-0.5 ui-caption font-semibold ${
+            className={`rounded-lg px-1.5 py-0.5 ui-caption font-semibold ${
               summary.hasDefault || summary.pageCount > 0
                 ? 'bg-brand-100 text-brand-900'
                 : 'bg-white text-slate-600 border border-slate-200'
@@ -189,7 +189,7 @@ export const StepColumnRuler: React.FC<StepColumnRulerProps> = ({
                 ref={rulerRef}
                 dir="rtl"
                 aria-label="خط‌کش تغییر عرض ستون‌های جدول روش ساخت"
-                className="relative flex h-12 rounded-md border border-slate-300 bg-white text-[10.5px] text-slate-700 select-none"
+                className="relative flex h-12 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 select-none"
               >
                 {STEP_COLUMNS.map((col, i) => {
                   const w = activeWidths[i];
@@ -202,14 +202,14 @@ export const StepColumnRuler: React.FC<StepColumnRulerProps> = ({
                       key={col.id}
                       title={tooltip}
                       style={{ width: `${w}%` }}
-                      className={`relative flex flex-col items-center justify-center px-1 text-center border-r border-dashed border-slate-300 first:border-r-0 min-w-0 ${
+                      className={`relative flex flex-col items-center justify-center px-1 text-center border-s border-dashed border-slate-300 first:border-s-0 min-w-0 ${
                         col.id === 'results' ? 'bg-brand-50/50' : ''
                       }`}
                     >
                       <span className="w-full truncate font-semibold text-slate-800 leading-tight">
                         {col.shortFa}
                       </span>
-                      <span className="font-mono-num text-[10px] text-slate-600 leading-tight">
+                      <span className="font-mono-num text-xs text-slate-600 leading-tight">
                         {toPersianDigits(Math.round(w))}٪
                       </span>
                       {i < STEP_COLUMNS.length - 1 && (
@@ -236,7 +236,7 @@ export const StepColumnRuler: React.FC<StepColumnRulerProps> = ({
           </div>
 
           {/* Help caption & quick actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <span>
               مرز میان ستون‌ها را بکشید؛ ستون «تاریخ» به‌طور مساوی میان زمان شروع و پایان (هرکدام{' '}
               <span className="font-mono-num">{toPersianDigits(leafWidths[1])}٪</span>) تقسیم می‌شود.

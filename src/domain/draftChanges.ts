@@ -4,6 +4,7 @@
  * Word has new ids throughout and cannot be compared row by row.
  */
 import type { BprProduct } from '../types/bpr';
+import { deepEqual } from './diff';
 
 export interface ListChanges<T> {
   added: Set<string>;
@@ -20,7 +21,7 @@ export interface DraftChanges {
   packaging: ListChanges<BprProduct['packagingMaterials'][number]>;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = deepEqual;
 
 function compare<T extends { id: string }>(before: T[], after: T[]): ListChanges<T> {
   const old = new Map(before.map((r) => [r.id, r]));

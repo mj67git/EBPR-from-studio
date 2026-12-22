@@ -8,6 +8,9 @@ interface AuthState {
   user: PublicUser | null;
   /** Shown on the login screen, e.g. after an idle timeout */
   notice: string | null;
+  /** Shown when the initial /auth/me probe fails due to a network or server error */
+  initError: string | null;
+  retryInit(): void;
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
@@ -22,18 +25,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthState['status']>('loading');
   const [user, setUser] = useState<PublicUser | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [initError, setInitError] = useState<string | null>(null);
   // Only a session that existed can expire; the initial /auth/me probe must not show the notice
   const statusRef = useRef(status);
   statusRef.current = status;
 
-  useEffect(() => {
+  const probe = useCallback(() => {
+    setInitError(null);
+    setStatus('loading');
     api<{ user: PublicUser }>('GET', '/auth/me')
       .then(({ user }) => {
         setUser(user);
         setStatus('authenticated');
       })
-      .catch(() => setStatus('anonymous'));
+      .catch((err) => {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          setStatus('anonymous');
+          return;
+        }
+        setInitError(err instanceof ApiError ? err.message : 'خطا در بررسی وضعیت نشست. اتصال شبکه را بررسی کنید.');
+      });
   }, []);
+
+  useEffect(() => {
+    probe();
+  }, [probe]);
 
   useEffect(() => {
     const onExpired = () => {
@@ -77,6 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       status,
       user,
       notice,
+      initError,
+      retryInit: probe,
       login,
       logout,
       changePassword,
@@ -85,7 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // stand in for a server that does not send it yet
       can: (permission) => !!user && (user.permissions ? user.permissions.includes(permission) : hasPermission(user.roles, permission)),
     }),
-    [status, user, notice, login, logout, changePassword, refreshUser]
+    [status, user, notice, initError, probe, login, logout, changePassword, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

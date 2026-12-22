@@ -81,8 +81,8 @@ export function createDefaultDigitalState(): BprProduct['digitalData'] {
   };
 }
 
-export function extractRecipe(source: MbrRecipe): MbrRecipe {
-  return deepClone({
+function pickRecipeFields(source: MbrRecipe): MbrRecipe {
+  return {
     forms: source.forms,
     ...(source.pelletRole ? { pelletRole: source.pelletRole } : {}),
     ...(source.yieldReference ? { yieldReference: source.yieldReference } : {}),
@@ -95,8 +95,29 @@ export function extractRecipe(source: MbrRecipe): MbrRecipe {
     ...(source.extraForms?.length ? { extraForms: source.extraForms } : {}),
     ...(source.fixedPages && Object.keys(source.fixedPages).length > 0 ? { fixedPages: source.fixedPages } : {}),
     ...(source.stepColumnWidths ? { stepColumnWidths: source.stepColumnWidths } : {}),
-  });
+  };
 }
+
+/** Shallow reference copy of recipe fields for immutable read/edit pipelines (avoids deep-cloning on every keystroke). */
+export function recipeFields(source: MbrRecipe): MbrRecipe {
+  return pickRecipeFields(source);
+}
+
+export function extractRecipe(source: MbrRecipe): MbrRecipe {
+  return deepClone(pickRecipeFields(source));
+}
+
+/** Shared immutable empty digital state for read-only MBR previews so memoized A4 pages keep stable references. */
+const PREVIEW_DIGITAL_DATA: BprProduct['digitalData'] = (() => {
+  const base = createDefaultDigitalState();
+  Object.freeze(base.tocStatus);
+  Object.freeze(base.primaryWeighingChecks);
+  Object.freeze(base.lineClearanceChecks);
+  Object.freeze(base.secondaryWeighingChecks);
+  Object.freeze(base.prePackagingChecks);
+  Object.freeze(base.postPackagingChecks);
+  return Object.freeze(base);
+})();
 
 export const isMbrEditable = (mbr: MasterBatchRecord): boolean => mbr.status === 'DRAFT';
 
@@ -438,7 +459,7 @@ export function issueBatchFromMbr(
 export function buildMbrPreviewDocument(mbr: MasterBatchRecord): BprProduct {
   return {
     ...headerFromMbr(mbr),
-    ...extractRecipe(mbr),
+    ...recipeFields(mbr),
     id: `preview-${mbr.id}`,
     isSpecimen: true,
     batchNo: 'SPECIMEN',
@@ -460,7 +481,7 @@ export function buildMbrPreviewDocument(mbr: MasterBatchRecord): BprProduct {
     // Reprocess and blending methods print like their batches: marked on the cover
     ...(mbr.reprocessOfProductId ? { isReprocessBatch: true } : {}),
     ...(mbr.blendOfProductId ? { isBlendBatch: true } : {}),
-    digitalData: createDefaultDigitalState(),
+    digitalData: PREVIEW_DIGITAL_DATA,
   };
 }
 

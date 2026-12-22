@@ -334,9 +334,7 @@ export function WorkspaceDialogs({ ws }: { ws: Workspace }) {
       )}
 
       {isChangingPassword && (
-        <div className="no-print fixed inset-0 z-50">
-          <ChangePasswordScreen onDone={() => setIsChangingPassword(false)} />
-        </div>
+        <ChangePasswordScreen asDialog onDone={() => setIsChangingPassword(false)} />
       )}
 
       {issueDialogMbr && !issueDialogMbr.summary && (

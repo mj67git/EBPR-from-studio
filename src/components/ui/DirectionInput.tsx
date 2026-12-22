@@ -69,7 +69,7 @@ export function DirectionInput({
         aria-label={ariaLabel}
         onChange={(e) => onChange(e.target.value)}
         onFocus={offer}
-        className={`w-full min-w-0 border border-slate-300 rounded px-2 py-1 text-xs ${inputClassName}`}
+        className={`w-full min-w-0 border border-slate-300 rounded-lg px-2 py-1 text-xs outline-none transition-colors focus:border-brand-600 focus:ring-1 focus:ring-brand-600 ${inputClassName}`}
         {...rest}
       />
     </span>

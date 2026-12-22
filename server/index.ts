@@ -120,7 +120,7 @@ export function injectQuery(url, queryToInject) {
   if (!url || !queryToInject) return url;
   return url + (url.includes('?') ? '&' : '?') + queryToInject;
 }
-export class ErrorOverlay extends HTMLElement {}
+export class ErrorOverlay extends (typeof HTMLElement === 'function' ? HTMLElement : class {}) {}
 `;
       app.get('/@vite/client', (_req, res) => {
         res.type('application/javascript; charset=utf-8').send(noHmrViteClient);

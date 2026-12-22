@@ -80,9 +80,9 @@ export function FormCodesSetting({ initial, onChanged }: { initial: Settings; on
         <table className="table-ui">
           <thead>
             <tr>
-              <th className="p-2 text-right">فرم</th>
-              <th className="p-2 text-right">کد چاپی</th>
-              <th className="p-2">
+              <th scope="col" className="text-start">فرم</th>
+              <th scope="col" className="text-start">کد چاپی</th>
+              <th scope="col">
                 <span className="sr-only">بازگرداندن پیش‌فرض</span>
               </th>
             </tr>
@@ -93,8 +93,8 @@ export function FormCodesSetting({ initial, onChanged }: { initial: Settings; on
               const changed = value !== DEFAULT_FORM_CODES[f.key];
               return (
                 <tr key={f.key}>
-                  <td className="p-2 text-slate-800">{f.titleFa}</td>
-                  <td className="p-2">
+                  <td className="text-slate-800">{f.titleFa}</td>
+                  <td>
                     <input
                       id={`form-code-${f.key}`}
                       value={value}
@@ -105,15 +105,15 @@ export function FormCodesSetting({ initial, onChanged }: { initial: Settings; on
                       aria-invalid={badCodes.includes(f)}
                     />
                   </td>
-                  <td className="p-2">
+                  <td>
                     {changed && (
                       <button
                         type="button"
                         onClick={() => setCode(f.key, DEFAULT_FORM_CODES[f.key])}
-                        className="inline-flex items-center gap-1 text-slate-600 hover:text-brand-800 cursor-pointer"
+                        className="btn btn-sm btn-ghost text-slate-600 hover:text-brand-800"
                         title={`پیش‌فرض: ${DEFAULT_FORM_CODES[f.key]}`}
                       >
-                        <RotateCcw className="w-3 h-3" />
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                         پیش‌فرض
                       </button>
                     )}

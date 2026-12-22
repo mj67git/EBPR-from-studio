@@ -82,7 +82,7 @@ export function ReprocessSetupDialog({
               <button
                 type="button"
                 onClick={onImport}
-                className="rounded-xl border border-slate-200 bg-white p-3.5 text-right hover:border-brand-500 hover:bg-brand-50/30 transition-colors cursor-pointer flex gap-3"
+                className="rounded-xl border border-slate-200 bg-white p-3.5 text-start hover:border-brand-500 hover:bg-brand-50/30 transition-colors cursor-pointer flex gap-3"
               >
                 <FileUp className="w-5 h-5 text-brand-800 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
@@ -97,7 +97,7 @@ export function ReprocessSetupDialog({
               <button
                 type="button"
                 onClick={onRequest}
-                className="rounded-xl border border-slate-200 bg-white p-3.5 text-right hover:border-brand-500 hover:bg-brand-50/30 transition-colors cursor-pointer flex gap-3"
+                className="rounded-xl border border-slate-200 bg-white p-3.5 text-start hover:border-brand-500 hover:bg-brand-50/30 transition-colors cursor-pointer flex gap-3"
               >
                 <ClipboardList className="w-5 h-5 text-brand-800 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>

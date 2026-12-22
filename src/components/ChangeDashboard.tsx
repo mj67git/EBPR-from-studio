@@ -237,7 +237,7 @@ export function ChangeDashboard({
           <ul className="divide-y divide-slate-100 text-xs">
             {stats.topProducts.map((p) => (
               <li key={p.productId}>
-                <button type="button" onClick={() => showHistory(p.productId)} className="w-full flex items-center justify-between gap-2 py-2 text-right hover:bg-slate-50 cursor-pointer">
+                <button type="button" onClick={() => showHistory(p.productId)} className="w-full flex items-center justify-between gap-2 py-2 px-2 rounded-lg text-start hover:bg-slate-50 transition-colors cursor-pointer">
                   <span>
                     <span className="font-medium">{p.nameFa}</span> <span className="text-slate-600 font-mono-num">{p.code}</span>
                   </span>
@@ -369,10 +369,10 @@ export function ChangeDashboard({
             ))}
           </select>
         </div>
-        <ol className="relative border-r-2 border-slate-200 mr-2 space-y-4">
+        <ol className="relative border-s border-slate-200 ms-2 space-y-4">
           {pagedHistory.items.map(({ mbr, request, createdAtIso }) => (
-            <li key={mbr.id} className="pr-4 relative">
-              <span className="absolute -right-[7px] top-1.5 w-3 h-3 rounded-full bg-white border-2 border-brand-700" />
+            <li key={mbr.id} className="ps-4 relative">
+              <span className="absolute -start-[6.5px] top-1.5 w-3 h-3 rounded-full bg-white border-2 border-brand-700" aria-hidden="true" />
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <button type="button" onClick={() => onOpenMbr(mbr.id)} className="touch-hit font-bold text-brand-800 hover:underline cursor-pointer">
                   نسخه {toPersianDigits(mbr.version)}

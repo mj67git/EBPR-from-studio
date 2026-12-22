@@ -82,7 +82,7 @@ function AppSkeleton() {
     <div className="min-h-[100dvh] bg-[var(--color-app)] flex flex-col" dir="rtl" aria-busy="true" aria-label="در حال بارگذاری اطلاعات">
       <div className="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center gap-6">
         <div className="skeleton h-10 w-32" />
-        <div className="skeleton h-8 w-8 rounded-full mr-auto" />
+        <div className="skeleton h-8 w-8 rounded-full ms-auto" />
       </div>
       <div className="flex-1 flex min-w-0">
       <div className="hidden md:block w-[72px] xl:w-64 shrink-0 bg-brand-800" />
@@ -440,12 +440,12 @@ function BprWorkspace({ catalog, store, division }: { catalog: Catalog; store: C
             <table className="table-ui">
               <thead>
                 <tr>
-                  <th>خط تولید</th>
-                  <th>محصولات</th>
-                  <th>بچ</th>
-                  <th>در تولید</th>
-                  <th>منتظر QA</th>
-                  <th className="w-8">
+                  <th scope="col">خط تولید</th>
+                  <th scope="col">محصولات</th>
+                  <th scope="col">بچ</th>
+                  <th scope="col">در تولید</th>
+                  <th scope="col">منتظر QA</th>
+                  <th scope="col" className="w-8">
                     <span className="sr-only">باز کردن</span>
                   </th>
                 </tr>
@@ -459,7 +459,9 @@ function BprWorkspace({ catalog, store, division }: { catalog: Catalog; store: C
                   return (
                     <tr
                       key={card.unit.id}
+                      role="link"
                       tabIndex={0}
+                      aria-label={`ورود به خط تولید ${card.unit.nameFa}`}
                       onClick={() => handleEnterProductionLine(card.unit.id)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
@@ -471,7 +473,7 @@ function BprWorkspace({ catalog, store, division }: { catalog: Catalog; store: C
                     >
                       <td className="whitespace-nowrap">
                         <span className="inline-flex items-center gap-2 font-bold text-slate-900">
-                          <Factory className="w-4 h-4 text-brand-800" />
+                          <Factory className="w-4 h-4 text-brand-800" aria-hidden="true" />
                           {card.unit.nameFa}
                         </span>
                       </td>
@@ -485,8 +487,8 @@ function BprWorkspace({ catalog, store, division }: { catalog: Catalog; store: C
                       <td className="font-mono-num">
                         {awaitingQa > 0 ? <span className="chip chip-warning">{toPersianDigits(awaitingQa)}</span> : toPersianDigits(0)}
                       </td>
-                      <td className="text-slate-500 group-hover:text-brand-800">
-                        <ChevronLeft className="w-4 h-4" />
+                      <td className="text-slate-600 group-hover:text-brand-800">
+                        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                       </td>
                     </tr>
                   );

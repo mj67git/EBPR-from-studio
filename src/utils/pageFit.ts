@@ -179,3 +179,136 @@ export function preserveChunkLimits(
   }
   return kept;
 }
+
+/**
+ * First 1-based page number that must be re-measured after an edit on an already-FITTED document.
+ * Pages strictly before this number kept identical content, header, and chunk limits, so the
+ * off-screen fit probe can skip mounting and measuring them entirely (huge win on 30+ page BPRs).
+ */
+export function verifiedPrefixBefore(
+  prevDoc: BprProduct,
+  nextDoc: BprProduct,
+  prevPages: readonly RenderedBprPage[]
+): number {
+  if (prevPages.length === 0) return 1;
+  if (
+    prevDoc.id !== nextDoc.id ||
+    prevDoc.code !== nextDoc.code ||
+    prevDoc.nameFa !== nextDoc.nameFa ||
+    prevDoc.nameEn !== nextDoc.nameEn ||
+    prevDoc.batchSize !== nextDoc.batchSize ||
+    prevDoc.batchNo !== nextDoc.batchNo ||
+    prevDoc.issueDateFa !== nextDoc.issueDateFa ||
+    prevDoc.issueDateEn !== nextDoc.issueDateEn ||
+    prevDoc.mbrVersion !== nextDoc.mbrVersion ||
+    prevDoc.isSpecimen !== nextDoc.isSpecimen ||
+    prevDoc.forms !== nextDoc.forms ||
+    prevDoc.extraForms !== nextDoc.extraForms ||
+    prevDoc.fixedPages?.header !== nextDoc.fixedPages?.header
+  ) {
+    return 1;
+  }
+
+  const bomDiff =
+    prevDoc.fixedPages?.bomMeta !== nextDoc.fixedPages?.bomMeta
+      ? 0
+      : firstDiffIndex(prevDoc.bomItems, nextDoc.bomItems);
+  const stepsDiff =
+    prevDoc.stepColumnWidths !== nextDoc.stepColumnWidths
+      ? 0
+      : firstDiffIndex(prevDoc.manufacturingSteps, nextDoc.manufacturingSteps);
+  const recDiff =
+    prevDoc.fixedPages?.reconciliationMeta !== nextDoc.fixedPages?.reconciliationMeta
+      ? 0
+      : firstDiffIndex(prevDoc.reconciliationRows, nextDoc.reconciliationRows);
+  const packDiff =
+    prevDoc.fixedPages?.weighingPackagingMeta !== nextDoc.fixedPages?.weighingPackagingMeta
+      ? 0
+      : firstDiffIndex(prevDoc.finalPackContainers, nextDoc.finalPackContainers);
+
+  const isPageUnchanged = (p: RenderedBprPage): boolean => {
+    switch (p.pageType) {
+      case 'COVER':
+        return prevDoc.fixedPages?.cover === nextDoc.fixedPages?.cover;
+      case 'REQUEST_AND_TOC':
+        return (
+          prevDoc.requesterName === nextDoc.requesterName &&
+          prevDoc.requesterRole === nextDoc.requesterRole &&
+          prevDoc.approverName === nextDoc.approverName &&
+          prevDoc.approverRole === nextDoc.approverRole &&
+          prevDoc.requestRemarks === nextDoc.requestRemarks &&
+          prevDoc.previousProductNameAndBatch === nextDoc.previousProductNameAndBatch &&
+          prevDoc.fixedPages?.requestAndToc === nextDoc.fixedPages?.requestAndToc
+        );
+      case 'BOM_SHEET':
+        return (
+          p.chunkStartIndex !== undefined &&
+          p.chunkItemCount !== undefined &&
+          p.chunkStartIndex + p.chunkItemCount < bomDiff
+        );
+      case 'PRIMARY_WEIGHING':
+        return prevDoc.fixedPages?.primaryWeighing === nextDoc.fixedPages?.primaryWeighing;
+      case 'LINE_CLEARANCE_SECONDARY_WEIGHING':
+        return (
+          prevDoc.previousProductNameAndBatch === nextDoc.previousProductNameAndBatch &&
+          prevDoc.fixedPages?.lineClearance === nextDoc.fixedPages?.lineClearance
+        );
+      case 'MANUFACTURING_STEPS':
+        return (
+          p.chunkStartIndex !== undefined &&
+          p.chunkItemCount !== undefined &&
+          p.chunkStartIndex + p.chunkItemCount < stepsDiff
+        );
+      case 'DEVIATION_ATTACHMENT':
+        return prevDoc.fixedPages?.deviation === nextDoc.fixedPages?.deviation;
+      case 'PACKAGING_CONTROL':
+        return (
+          prevDoc.packagingMaterials === nextDoc.packagingMaterials &&
+          prevDoc.fixedPages?.packagingControl === nextDoc.fixedPages?.packagingControl
+        );
+      case 'MIXED_LOTS':
+        return (
+          prevDoc.packagingMaterials === nextDoc.packagingMaterials &&
+          prevDoc.mixedLots === nextDoc.mixedLots &&
+          prevDoc.fixedPages?.mixedLotsMeta === nextDoc.fixedPages?.mixedLotsMeta
+        );
+      case 'IN_PROCESS_ANALYSIS':
+        return (
+          prevDoc.ipqcTests === nextDoc.ipqcTests &&
+          prevDoc.fixedPages?.inProcessAnalysis === nextDoc.fixedPages?.inProcessAnalysis
+        );
+      case 'LABEL_VERIFICATION':
+        return prevDoc.fixedPages?.labelVerification === nextDoc.fixedPages?.labelVerification;
+      case 'EFFICIENCY_AND_FINAL_STATUS':
+        return (
+          prevDoc.yieldReference === nextDoc.yieldReference &&
+          prevDoc.batchSizeNumeric === nextDoc.batchSizeNumeric &&
+          prevDoc.batchSizeUnit === nextDoc.batchSizeUnit &&
+          prevDoc.fixedPages?.efficiency === nextDoc.fixedPages?.efficiency
+        );
+      case 'STAGE_RECONCILIATION':
+        return prevDoc.fixedPages?.stageReconciliation === nextDoc.fixedPages?.stageReconciliation;
+      case 'BATCH_RECONCILIATION':
+        return (
+          p.chunkStartIndex !== undefined &&
+          p.chunkItemCount !== undefined &&
+          p.chunkStartIndex + p.chunkItemCount < recDiff
+        );
+      case 'WEIGHING_AND_PACKAGING':
+        return (
+          p.chunkStartIndex !== undefined &&
+          p.chunkItemCount !== undefined &&
+          p.chunkStartIndex + p.chunkItemCount < packDiff
+        );
+      case 'PRODUCT_RELEASE':
+        return prevDoc.fixedPages?.productRelease === nextDoc.fixedPages?.productRelease;
+      default:
+        return false;
+    }
+  };
+
+  for (const p of prevPages) {
+    if (!isPageUnchanged(p)) return p.pageNumber;
+  }
+  return prevPages[prevPages.length - 1].pageNumber + 1;
+}

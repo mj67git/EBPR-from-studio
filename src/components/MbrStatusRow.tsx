@@ -39,7 +39,7 @@ export function DraftSaveStatus({ state, onRetry }: { state: SaveState; onRetry?
   return (
     <span role="status" className={`inline-flex items-center gap-1 text-xs font-semibold ${failed ? 'text-red-700' : 'text-slate-600'}`}>
       {state === 'saving' ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+        <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
       ) : failed ? (
         <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
       ) : (
@@ -104,15 +104,15 @@ export const MbrStatusRow: React.FC<{
   /** The version's audit trail: every recorded event, with the fields each draft save changed */
   auditHref?: string;
 }> = ({ mbr, draftSaveState, onRetrySave, onResolveConflict, showHistory, auditHref }) => {
-  const [signatures, setSignatures] = useState<SignatureInfo[] | null>(null);
+  const [sigState, setSigState] = useState<{ list: SignatureInfo[] | null; error: boolean }>({ list: null, error: false });
 
   useEffect(() => {
-    setSignatures(null);
+    setSigState({ list: null, error: false });
     if (!showHistory) return;
     let cancelled = false;
     api<{ signatures: SignatureInfo[] }>('GET', `/signatures?entityType=MBR&entityId=${encodeURIComponent(mbr.id)}`)
-      .then((res) => !cancelled && setSignatures(res.signatures))
-      .catch(() => !cancelled && setSignatures([]));
+      .then((res) => !cancelled && setSigState({ list: res.signatures, error: false }))
+      .catch(() => !cancelled && setSigState({ list: null, error: true }));
     return () => {
       cancelled = true;
     };
@@ -124,8 +124,7 @@ export const MbrStatusRow: React.FC<{
         <LifecycleStepper steps={mbrLifecycle(mbr.status)} />
         {mbr.status === 'SUPERSEDED' && <span className="chip chip-neutral">منسوخ — فقط جهت سابقه</span>}
         <span className="text-slate-600 min-w-0">
-          <span className="text-slate-600">دلیل تغییر: </span>
-          {mbr.changeReason}
+          دلیل تغییر: {mbr.changeReason}
         </span>
         {mbr.approvedBy && mbr.status !== 'DRAFT' && mbr.status !== 'IN_REVIEW' && (
           <span className="text-slate-600">
@@ -159,12 +158,17 @@ export const MbrStatusRow: React.FC<{
           </ol>
           <div className="space-y-1">
             <div className="font-bold text-slate-700 flex items-center gap-1">
-              <PenLine className="w-3.5 h-3.5" />
+              <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
               امضاهای الکترونیکی
             </div>
-            {signatures === null && <div className="text-slate-600">در حال بارگذاری…</div>}
-            {signatures?.length === 0 && <div className="text-slate-600">امضایی ثبت نشده است.</div>}
-            {signatures?.map((s) => (
+            {sigState.error && (
+              <div role="alert" className="text-red-700 font-semibold">
+                دریافت امضاهای الکترونیکی ناموفق بود.
+              </div>
+            )}
+            {!sigState.error && sigState.list === null && <div className="text-slate-600" role="status">در حال بارگذاری…</div>}
+            {!sigState.error && sigState.list?.length === 0 && <div className="text-slate-600">امضایی ثبت نشده است.</div>}
+            {!sigState.error && sigState.list?.map((s) => (
               <div key={s.id} className="flex flex-wrap gap-2">
                 <span className="font-mono-num text-slate-600" dir="ltr">
                   {isoFa(s.signedAt, true)}

@@ -12,7 +12,7 @@ export function YearFilter({ years, value, onChange }: { years: Array<number | s
           type="button"
           aria-pressed={value === y}
           onClick={() => onChange(y)}
-          className={`h-8 px-3 pointer-coarse:min-w-11 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+          className={`h-8 px-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
             value === y ? 'bg-white text-brand-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
           }`}
         >

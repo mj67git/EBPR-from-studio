@@ -119,22 +119,28 @@ export function PageNavigator({
         type="button"
         onClick={() => zoomOut && onZoom(zoomOut)}
         disabled={!zoomOut}
-        className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+        className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label="کوچک‌نمایی"
       >
-        <Minus className="w-3.5 h-3.5" />
+        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
-      <button type="button" onClick={() => onZoom(1)} className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs font-semibold text-slate-600 font-mono-num cursor-pointer hover:bg-slate-100" title="اندازهٔ واقعی">
+      <button
+        type="button"
+        onClick={() => onZoom(1)}
+        aria-label={`بزرگ‌نمایی ${Math.round(zoom * 100).toLocaleString('fa-IR')} درصد؛ بازنشانی به ۱۰۰ درصد`}
+        className="inline-flex min-h-7 min-w-9 px-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded text-xs font-semibold text-slate-600 font-mono-num cursor-pointer hover:bg-slate-100"
+        title="بازنشانی به اندازهٔ واقعی"
+      >
         {Math.round(zoom * 100).toLocaleString('fa-IR')}٪
       </button>
       <button
         type="button"
         onClick={() => zoomIn && onZoom(zoomIn)}
         disabled={!zoomIn}
-        className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+        className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label="بزرگ‌نمایی"
       >
-        <Plus className="w-3.5 h-3.5" />
+        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
     </>
   );
@@ -142,11 +148,17 @@ export function PageNavigator({
   if (!expanded) {
     return (
       <nav
-        className="no-print hidden md:flex flex-col items-center gap-2 w-12 shrink-0 border-r border-slate-200 bg-white sticky top-16 h-[calc(100vh-4rem)] py-2"
+        className="no-print hidden md:flex flex-col items-center gap-2 w-12 shrink-0 border-e border-slate-200 bg-white sticky top-16 h-[calc(100vh-4rem)] py-2"
         aria-label="صفحات سند"
       >
-        <button type="button" onClick={toggleExpanded} className="btn btn-ghost btn-icon h-8 w-8" aria-label="نمایش فهرست صفحات" title="نمایش فهرست صفحات">
-          <PanelLeftOpen className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          className="btn btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          aria-label="نمایش فهرست صفحات"
+          title="نمایش فهرست صفحات"
+        >
+          <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
         </button>
         <span className="text-xs font-semibold text-slate-600 font-mono-num text-center leading-5" title="صفحهٔ جاری">
           {toPersianDigits(activePage)}
@@ -160,12 +172,18 @@ export function PageNavigator({
 
   return (
     <nav
-      className="no-print hidden md:flex flex-col w-48 shrink-0 border-r border-slate-200 bg-white sticky top-16 h-[calc(100vh-4rem)]"
+      className="no-print hidden md:flex flex-col w-48 shrink-0 border-e border-slate-200 bg-white sticky top-16 h-[calc(100vh-4rem)]"
       aria-label="صفحات سند"
     >
       <div className="flex items-center justify-between gap-1 px-2 py-2 border-b border-slate-100">
-        <button type="button" onClick={toggleExpanded} className="btn btn-sm btn-ghost btn-icon h-8 w-8" aria-label="بستن فهرست صفحات" title="بستن فهرست صفحات">
-          <PanelLeftClose className="w-3.5 h-3.5" />
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          aria-label="بستن فهرست صفحات"
+          title="بستن فهرست صفحات"
+        >
+          <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
         <div className="flex items-center gap-1">{zoomButtons}</div>
       </div>
@@ -183,14 +201,14 @@ export function PageNavigator({
               aria-current={active ? 'page' : undefined}
               aria-label={`صفحهٔ ${toPersianDigits(p.pageNumber)}: ${label}`}
               title={`صفحهٔ ${toPersianDigits(p.pageNumber)}: ${label}`}
-              className={`group w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-right text-xs transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+              className={`group w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                 active
                   ? 'bg-brand-50 text-brand-900 font-bold ring-1 ring-inset ring-brand-200'
                   : 'text-slate-700 hover:bg-slate-50'
               }`}
             >
               <span
-                className={`w-6 h-6 rounded text-[11px] font-mono-num flex items-center justify-center shrink-0 ${
+                className={`w-6 h-6 rounded text-xs font-mono-num flex items-center justify-center shrink-0 ${
                   active
                     ? 'bg-brand-700 text-white font-bold'
                     : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'

@@ -55,7 +55,7 @@ export function Toaster() {
           initial={{ opacity: 0, y: 16, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.26, ease: [0.16, 1, 0.3, 1] } }}
           exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
-          className="pointer-events-auto flex items-center gap-2 max-w-md w-full sm:w-auto rounded-xl bg-slate-900/90 backdrop-blur-md text-white text-sm font-semibold pr-3.5 pl-1.5 py-1.5 shadow-xl ring-1 ring-white/10"
+          className="pointer-events-auto flex items-center gap-2 max-w-md w-full sm:w-auto rounded-xl bg-slate-900 text-white text-sm font-semibold ps-3.5 pe-1.5 py-1.5 shadow-lg border border-slate-800"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <span className="flex-1 min-w-0 py-1">{t.message}</span>

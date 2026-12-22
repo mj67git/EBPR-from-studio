@@ -65,7 +65,7 @@ export function usePeriodFilter(
             role="radio"
             aria-checked={kind === k}
             onClick={() => setKind(k)}
-            className={`h-8 px-3 pointer-coarse:min-w-11 rounded-lg font-semibold cursor-pointer ${kind === k ? 'bg-white text-brand-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`h-9 px-3 pointer-coarse:min-w-11 pointer-coarse:min-h-11 rounded-lg text-sm font-semibold cursor-pointer ${kind === k ? 'bg-white text-brand-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
           >
             {label}
           </button>
@@ -74,7 +74,7 @@ export function usePeriodFilter(
       {kind !== 'RANGE' && kind !== 'LAST12' && (
         <label className="space-y-1">
           <span className="label">سال</span>
-          <select value={jy} onChange={(e) => setJy(Number(e.target.value))} className="field h-8 w-24">
+          <select value={jy} onChange={(e) => setJy(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-24 text-sm">
             {[...new Set([today.jy, ...years])]
               .sort((a, b) => b - a)
               .map((y) => (
@@ -88,7 +88,7 @@ export function usePeriodFilter(
       {kind === 'QUARTER' && (
         <label className="space-y-1">
           <span className="label">فصل</span>
-          <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)} className="field h-8 w-28">
+          <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)} className="field h-9 pointer-coarse:min-h-11 w-28 text-sm">
             {['بهار', 'تابستان', 'پاییز', 'زمستان'].map((q, i) => (
               <option key={q} value={i + 1}>
                 {q}
@@ -100,7 +100,7 @@ export function usePeriodFilter(
       {kind === 'MONTH' && (
         <label className="space-y-1">
           <span className="label">ماه</span>
-          <select value={jm} onChange={(e) => setJm(Number(e.target.value))} className="field h-8 w-32">
+          <select value={jm} onChange={(e) => setJm(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-32 text-sm">
             {SHAMSI_MONTHS.map((m) => (
               <option key={m.number} value={m.number}>
                 {m.name}

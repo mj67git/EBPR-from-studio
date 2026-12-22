@@ -5,6 +5,7 @@ import {
   MAX_EDITOR_SPLIT_PCT,
   MIN_EDITOR_SPLIT_PCT,
 } from '../../domain/stepEditorHelpers';
+import { toPersianDigits } from '../../utils/pagination';
 
 const STORAGE_KEY = 'ebpr.editor.splitPct';
 
@@ -126,12 +127,13 @@ export const SplitResizer: React.FC<SplitResizerProps> = ({
       aria-valuemin={MIN_EDITOR_SPLIT_PCT}
       aria-valuemax={MAX_EDITOR_SPLIT_PCT}
       aria-valuenow={Math.round(value)}
+      aria-valuetext={`${toPersianDigits(Math.round(value))} درصد عرض ویرایشگر`}
       tabIndex={0}
       title="برای تغییر عرض پنل بکشید (دابل‌کلیک: بازگشت به اندازهٔ متعادل)"
       onPointerDown={onPointerDown}
       onDoubleClick={onReset}
       onKeyDown={onKeyDown}
-      className={`group relative z-20 shrink-0 w-2 cursor-col-resize select-none outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${className}`}
+      className={`group relative z-20 shrink-0 w-3 pointer-coarse:w-5 cursor-col-resize select-none outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${className}`}
     >
       <span
         className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-px transition-colors ${

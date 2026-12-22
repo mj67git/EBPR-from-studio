@@ -115,7 +115,7 @@ export function FixedPageEditor({
         value={value ?? ''}
         placeholder={formCodeOf(product, codeKey)}
         onChange={(e) => onSet(e.target.value || undefined)}
-        className="field h-9 font-mono-num text-left"
+        className="field h-9 font-mono-num text-end"
       />
     </label>
   );
@@ -154,7 +154,7 @@ export function FixedPageEditor({
               onClick={handleReset}
               className="btn btn-sm btn-ghost text-red-700 hover:bg-red-50"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               بازگشت به قالب استاندارد
             </button>
           )}

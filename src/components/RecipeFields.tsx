@@ -54,6 +54,22 @@ export function NumberField({
     // Only external changes resync the text
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  const timerRef = React.useRef<number | null>(null);
+  const pendingRef = React.useRef<{ value: number | undefined; text: string } | null>(null);
+  const onChangeRef = React.useRef(onChange);
+  onChangeRef.current = onChange;
+  const flush = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const pending = pendingRef.current;
+    if (pending) {
+      pendingRef.current = null;
+      onChangeRef.current(pending.value, pending.text);
+    }
+  };
+  React.useEffect(() => flush, []);
   const invalid = text.trim() !== '' && optionalNumber(text) === undefined;
   const hintId = React.useId();
   return (
@@ -68,10 +84,14 @@ export function NumberField({
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? hintId : undefined}
         onChange={(e) => {
-          setText(e.target.value);
-          onChange(optionalNumber(e.target.value), e.target.value);
+          const nextText = e.target.value;
+          setText(nextText);
+          pendingRef.current = { value: optionalNumber(nextText), text: nextText };
+          if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+          timerRef.current = window.setTimeout(flush, 120);
         }}
         onBlur={() => {
+          flush();
           const n = optionalNumber(text);
           if (n !== undefined && String(n) !== text) setText(String(n));
         }}
@@ -83,6 +103,64 @@ export function NumberField({
         </span>
       )}
     </span>
+  );
+}
+
+/** Text input with local state and 120ms debounce (flushed on blur/unmount) for instant parameter typing */
+function BufferedParamInput({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+  className: string;
+}) {
+  const [text, setText] = React.useState(value);
+  const dirtyRef = React.useRef(false);
+  const timerRef = React.useRef<number | null>(null);
+  const latestRef = React.useRef({ text: value, onChange });
+  latestRef.current.onChange = onChange;
+
+  React.useEffect(() => {
+    if (!dirtyRef.current && value !== text) {
+      setText(value);
+      latestRef.current.text = value;
+    } else if (dirtyRef.current && value === latestRef.current.text) {
+      dirtyRef.current = false;
+    }
+  }, [value, text]);
+
+  const flush = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (dirtyRef.current) {
+      dirtyRef.current = false;
+      latestRef.current.onChange(latestRef.current.text);
+    }
+  };
+  React.useEffect(() => flush, []);
+
+  return (
+    <input
+      dir="ltr"
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => {
+        const next = e.target.value;
+        latestRef.current.text = next;
+        dirtyRef.current = true;
+        setText(next);
+        if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(flush, 120);
+      }}
+      onBlur={flush}
+      className={className}
+    />
   );
 }
 
@@ -292,11 +370,11 @@ export function MeasurementFields({
                   else onChange(next);
                 }}
                 disabled={measurements.length <= 1}
-                className="p-1.5 min-w-7 min-h-7 inline-flex items-center justify-center text-red-500 hover:bg-red-50 rounded disabled:opacity-30 mr-auto cursor-pointer"
+                className="p-1.5 min-w-7 min-h-7 inline-flex items-center justify-center text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-30 ms-auto cursor-pointer"
                 title="حذف این پارامتر از هر دو ستون"
                 aria-label={`حذف پارامتر ${toPersianDigits(idx + 1)}`}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -306,18 +384,16 @@ export function MeasurementFields({
                 <div className="text-xs text-slate-600">ثبت نتایج (اپراتور می‌نویسد)</div>
                 {p ? (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <input
-                      dir="ltr"
+                    <BufferedParamInput
                       value={p.label}
                       placeholder="نام، مثلاً m(A)"
-                      onChange={(e) => setParameter(idx, { ...p, label: e.target.value })}
+                      onChange={(label) => setParameter(idx, { ...p, label })}
                       className={`${input} w-28 font-mono-num ${!p.label.trim() ? 'border-red-400' : ''}`}
                     />
-                    <input
-                      dir="ltr"
+                    <BufferedParamInput
                       value={p.unit}
                       placeholder="واحد"
-                      onChange={(e) => setParameter(idx, { ...p, unit: e.target.value })}
+                      onChange={(unit) => setParameter(idx, { ...p, unit })}
                       className={`${input} w-16 font-mono-num`}
                     />
                     <span className="font-mono-num text-xs text-slate-600" dir="ltr">

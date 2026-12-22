@@ -1,29 +1,18 @@
 import { SavedViews } from './SavedViews';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
-  ListTree,
   ArrowRight,
-  Calendar,
   Check,
-  CheckCircle2,
-  Pencil,
   ChevronLeft,
-  FileCheck,
   FileSpreadsheet,
   FileText,
-  Filter,
-  Flame,
-  FlaskConical,
-  Layers,
-  Percent,
-  Play,
+  ListTree,
+  Loader2,
+  Pencil,
   RefreshCw,
-  Search,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
-import { PRODUCTION_UNITS, PRODUCT_TYPES } from '../data/mockProducts';
+import { PRODUCTION_UNITS } from '../data/mockProducts';
 import { BprProduct, ProductionUnitId } from '../types/bpr';
 import { mayReprocess } from '../domain/reprocess';
 import { toPersianDigits } from '../utils/pagination';
@@ -55,23 +44,40 @@ import { useNarrowScreen } from '../hooks/useNarrowScreen';
 type StatusFilter = BatchListStatus;
 const STATUS_FILTERS = BATCH_LIST_FILTERS;
 
+const LEDGER_COLUMNS: SortColumn<BprProduct>[] = [
+  { key: 'batch', label: 'شماره بچ / سری ساخت', value: (b) => b.batchNo },
+  { key: 'size', label: 'سایز بچ', value: (b) => b.batchSize },
+  { key: 'issued', label: 'تاریخ صدور', value: (b) => b.issueDateFa },
+  { key: 'returned', label: 'تاریخ برگشت بچ‌رکورد', value: (b) => b.returnDateFa },
+  { key: 'archived', label: 'تاریخ بایگانی در آرشیو', value: (b) => b.archiveDateFa },
+  { key: 'deviation', label: 'انحراف فرآیندی', value: (b) => (b.hasDeviation ? 1 : 0) },
+  { key: 'reprocess', label: 'وضعیت ری‌پروسس', value: (b) => (b.isReprocessed || b.isReprocessBatch ? 1 : 0) },
+];
+
 /** A count in a comparison table: a quiet dash for none, the warning colour where it needs a look */
 const Count = ({ n, warn = false }: { n: number; warn?: boolean }) =>
-  n > 0 ? <span className={`font-mono-num font-semibold ${warn ? 'text-amber-800' : 'text-slate-900'}`}>{toPersianDigits(n)}</span> : <span className="text-slate-400">—</span>;
+  n > 0 ? <span className={`font-mono-num font-semibold ${warn ? 'text-amber-800' : 'text-slate-900'}`}>{toPersianDigits(n)}</span> : <span className="text-slate-500">—</span>;
 
 /** The total is in the batch-count column; the bar shows the archived share. */
-const PartOf = ({ part, whole }: { part: number; whole: number }) => (
-  <span className="inline-flex items-center gap-2">
-    <span className="font-mono-num font-semibold text-slate-900 whitespace-nowrap">
-      {toPersianDigits(part)}
+const PartOf = ({ part, whole }: { part: number; whole: number }) => {
+  const pct = whole > 0 ? Math.round((part / whole) * 100) : 0;
+  const label = `${toPersianDigits(part)} از ${toPersianDigits(whole)} بچ (${toPersianDigits(pct)}٪)`;
+  return (
+    <span className="inline-flex items-center gap-2" title={label} aria-label={label}>
+      <span className="font-mono-num font-semibold text-slate-900 whitespace-nowrap" aria-hidden="true">
+        {toPersianDigits(part)}
+      </span>
+      <span className="w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
+        <span
+          className="block h-full rounded-full bg-brand-600 transition-[width] duration-200 motion-reduce:transition-none"
+          style={{ width: whole ? `${(part / whole) * 100}%` : 0 }}
+        />
+      </span>
     </span>
-    <span className="w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
-      <span className="block h-full rounded-full bg-[#2a78d6]" style={{ width: whole ? `${(part / whole) * 100}%` : 0 }} />
-    </span>
-  </span>
-);
+  );
+};
 
-const th = 'px-4 py-2 text-right text-xs font-semibold text-slate-600';
+const th = 'px-4 py-2 text-start text-xs font-semibold text-slate-600';
 const td = 'px-4 py-2.5';
 
 export interface BatchListPosition {
@@ -132,8 +138,10 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
   // Search within the batch list
   const restore = useRef(returnPosition);
   const [dashboardSearch, setDashboardSearch] = useState(restore.current?.search ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(restore.current?.search ?? '');
   const [showQuickResults, setShowQuickResults] = useState(true);
   const quickSearchRef = useRef<HTMLInputElement>(null);
+  const quickSearchBoxRef = useRef<HTMLElement>(null);
   const pendingQuickFocus = useRef<{ id: string; unitId: string; nameFa: string } | null>(null);
   // Quick status filter
   // The one row open for editing; the ledger is read-only otherwise, so a report is not changed by a stray click
@@ -142,29 +150,72 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
   const statusFilter: StatusFilter = STATUS_FILTERS.find((f) => f.id === params.status)?.id ?? 'ALL';
   const setStatusFilter = (f: StatusFilter) => onParams({ status: f === 'ALL' ? null : f });
 
+  useEffect(() => {
+    if (!dashboardSearch) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedSearch(dashboardSearch), 250);
+    return () => window.clearTimeout(timer);
+  }, [dashboardSearch]);
+
+  useEffect(() => {
+    if (!showQuickResults || !searchTerms(dashboardSearch).length) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (quickSearchBoxRef.current && !quickSearchBoxRef.current.contains(e.target as Node)) setShowQuickResults(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowQuickResults(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showQuickResults, dashboardSearch]);
+
+  useEffect(() => {
+    if (!editingId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditingId(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [editingId]);
+
   const [loadedList, setLoadedList] = useState<{ key: string; data: BatchListResponse } | null>(null);
+  const [knownYears, setKnownYears] = useState<string[]>([thisYear]);
   const [listError, setListError] = useState('');
   const [page, setPage] = useState(restore.current?.page ?? 1);
   const [reloadList, setReloadList] = useState(0);
   const pageSize = narrowScreen ? 10 : 25;
   const unitKey = visibleUnits.map((unit) => unit.id).join(',');
-  const listKey = JSON.stringify([unitKey, selectedYear, selectedUnitId, selectedSubstanceName, statusFilter, dashboardSearch, params.sort, page, pageSize, refreshVersion, reloadList]);
+  const listKey = JSON.stringify([unitKey, selectedYear, selectedUnitId, selectedSubstanceName, statusFilter, debouncedSearch, params.sort, page, pageSize, refreshVersion, reloadList]);
   const list = loadedList?.key === listKey ? loadedList.data : null;
-  const resetKey = `${selectedYear}|${selectedUnitId}|${selectedSubstanceName}|${dashboardSearch}|${statusFilter}|${params.sort}|${pageSize}|${unitKey}`;
+  const isSearching = dashboardSearch !== debouncedSearch;
+  const resetKey = `${selectedYear}|${selectedUnitId}|${selectedSubstanceName}|${debouncedSearch}|${statusFilter}|${params.sort}|${pageSize}|${unitKey}`;
   const previousResetKey = useRef(resetKey);
   useEffect(() => {
-    if (previousResetKey.current !== resetKey) setPage(1);
+    if (previousResetKey.current !== resetKey) {
+      setPage(1);
+      setEditingId(null);
+    }
     previousResetKey.current = resetKey;
   }, [resetKey]);
+  useEffect(() => {
+    setEditingId(null);
+  }, [page]);
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams({
       units: unitKey, year: selectedYear, line: selectedUnitId ?? '', product: selectedSubstanceName ?? '',
-      status: statusFilter, search: dashboardSearch, sort: params.sort ?? '', page: String(page), pageSize: String(pageSize),
+      status: statusFilter, search: debouncedSearch, sort: params.sort ?? '', page: String(page), pageSize: String(pageSize),
     });
     api<BatchListResponse>('GET', `/batch-list?${query}`).then((result) => {
       if (!active) return;
       setLoadedList({ key: listKey, data: result });
+      if (result.years?.length) setKnownYears(result.years.map(String));
       setListError('');
       onListItems(result.items);
     }).catch((error: unknown) => { if (active) setListError(error instanceof Error ? error.message : 'بارگذاری فهرست ممکن نشد.'); });
@@ -172,7 +223,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
   // The callback only caches page rows; changing its identity does not require another read.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listKey]);
-  const availableYears = list?.years ?? [thisYear];
+  const availableYears = list?.years ?? knownYears;
   const quickMatches = list?.quickMatches ?? [];
   const unitSummaries = visibleUnits.map((unit) => ({
     unit, ...(list?.lines.find((line) => line.unitId === unit.id) ?? {
@@ -182,17 +233,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
   const activeUnitSummary = selectedUnitId ? unitSummaries.find((u) => u.unit.id === selectedUnitId) ?? null : null;
   const productById = useMemo(() => new Map(products.map((batch) => [batch.id, batch])), [products]);
   const substanceBatches = (list?.items ?? []).map((item) => productById.get(item.id) ?? item);
-  // Sortable columns of the ledger (the sort is kept in the address with the report's filters)
-  const ledgerColumns: SortColumn<BprProduct>[] = [
-    { key: 'batch', label: 'شماره بچ / سری ساخت', value: (b) => b.batchNo },
-    { key: 'size', label: 'سایز بچ', value: (b) => b.batchSize },
-    { key: 'issued', label: 'تاریخ صدور', value: (b) => b.issueDateFa },
-    { key: 'returned', label: 'تاریخ برگشت بچ‌رکورد', value: (b) => b.returnDateFa },
-    { key: 'archived', label: 'تاریخ بایگانی در آرشیو', value: (b) => b.archiveDateFa },
-    { key: 'deviation', label: 'انحراف فرآیندی', value: (b) => (b.hasDeviation ? 1 : 0) },
-    { key: 'reprocess', label: 'وضعیت ری‌پروسس (Reprocess)', value: (b) => (b.isReprocessed || b.isReprocessBatch ? 1 : 0) },
-  ];
-  const ledgerSort = useTableSort([], ledgerColumns, params.sort, (v) => onParams({ sort: v }));
+  const ledgerSort = useTableSort([], LEDGER_COLUMNS, params.sort, (v) => onParams({ sort: v }));
   const pagedBatches = {
     items: substanceBatches, page: list?.page ?? page, pageCount: list?.pageCount ?? 1,
     start: ((list?.page ?? page) - 1) * pageSize, total: list?.total ?? 0, setPage,
@@ -269,18 +310,18 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             {batch.batchNo}
           </div>
           {batch.isReprocessBatch && (
-            <span className="inline-block text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-semibold mt-0.5">
-              ری‌پروسس بچ مادر: {batch.parentBatchNo}
+            <span className="chip chip-neutral mt-1">
+              ری‌پروسس بچ مادر: <span dir="ltr" className="font-mono-num">{batch.parentBatchNo}</span>
             </span>
           )}
           {batch.reprocessChildrenBatchNos && batch.reprocessChildrenBatchNos.length > 0 && (
-            <div className="text-xs text-slate-600 mt-0.5">
-              تولید بچ ری‌پروسس: {batch.reprocessChildrenBatchNos.join(', ')}
+            <div className="text-xs text-slate-600 mt-1">
+              تولید بچ ری‌پروسس: <span dir="ltr" className="font-mono-num">{batch.reprocessChildrenBatchNos.join(', ')}</span>
             </div>
           )}
           {batch.isBlendBatch && (
-            <span className="inline-block text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-semibold mt-0.5">
-              مخلوطی{batch.blendSourceBatchNos?.length ? `: ${batch.blendSourceBatchNos.join(', ')}` : ''}
+            <span className="chip chip-neutral mt-1">
+              مخلوطی{batch.blendSourceBatchNos?.length ? <>: <span dir="ltr" className="font-mono-num">{batch.blendSourceBatchNos.join(', ')}</span></> : ''}
             </span>
           )}
         </>
@@ -318,7 +359,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
           {/* Archiving waits for the QA decision on a deviation / out-of-range yield */}
           {!batch.archiveDateFa && isQaReviewPending(batch) ? (
             <span className="chip chip-warning" title="تا تصمیم مدیر تضمین کیفیت یا معاونت کیفیت، بچ بایگانی نمی‌شود">
-              <ShieldCheck className="w-3 h-3" />
+              <ShieldCheck className="w-3 h-3" aria-hidden="true" />
               منتظر بررسی QA
             </span>
           ) : !editing ? (
@@ -340,12 +381,12 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
       deviation: (
         <>
           {editing ? (
-            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 pointer-coarse:min-h-11 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={batch.hasDeviation}
                 onChange={(e) => handleUpdateBatchField(batch.id, 'hasDeviation', e.target.checked)}
-                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5"
+                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4"
               />
               <span className={`font-semibold ${batch.hasDeviation ? 'text-amber-800' : 'text-slate-600'}`}>
                 {batch.hasDeviation ? 'دارای انحراف' : 'بدون انحراف'}
@@ -361,6 +402,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             (editing ? (
               <input
                 type="text"
+                maxLength={300}
                 value={batch.deviationDescription || ''}
                 placeholder="شماره گزارش انحراف یا شرح…"
                 aria-label={`شرح انحراف بچ ${batch.batchNo}`}
@@ -375,21 +417,25 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
               فرم انحراف: <span className="font-mono-num" dir="ltr">{batch.deviationFormNo}</span>
             </div>
           )}
-          {/* Final yield recorded at the hand-over of the paper record */}
-          {batch.yieldPercent !== undefined && (
-            <div className={`mt-1 text-xs ${batch.yieldStatus && batch.yieldStatus !== 'IN_RANGE' ? 'text-amber-900 font-semibold' : 'text-slate-600'}`}>
-              راندمان {toPersianDigits(batch.yieldPercent)}٪{batch.yieldStatus ? `، ${YIELD_STATUS_FA[batch.yieldStatus]}` : ''}
-            </div>
-          )}
-          {batch.qaReview && (
-            <div
-              className={`mt-1 text-xs font-semibold ${
-                batch.qaReview.status === 'ACCEPTED' ? 'text-emerald-800' : batch.qaReview.status === 'REJECTED' ? 'text-red-700' : 'text-amber-900'
-              }`}
-              title={batch.qaReview.note}
-            >
-              تصمیم QA: {QA_REVIEW_STATE_FA[batch.qaReview.status]}
-              {batch.qaReview.decidedBy && <span className="block font-normal text-slate-600">{batch.qaReview.decidedBy}</span>}
+          {/* Final yield and QA review grouped distinctly under the deviation line */}
+          {(batch.yieldPercent !== undefined || batch.qaReview) && (
+            <div className="mt-1.5 pt-1.5 border-t border-slate-100 space-y-1">
+              {batch.yieldPercent !== undefined && (
+                <div className={`text-xs ${batch.yieldStatus && batch.yieldStatus !== 'IN_RANGE' ? 'text-amber-900 font-semibold' : 'text-slate-600'}`}>
+                  راندمان {toPersianDigits(batch.yieldPercent)}٪{batch.yieldStatus ? `، ${YIELD_STATUS_FA[batch.yieldStatus]}` : ''}
+                </div>
+              )}
+              {batch.qaReview && (
+                <div
+                  className={`text-xs font-semibold ${
+                    batch.qaReview.status === 'ACCEPTED' ? 'text-emerald-800' : batch.qaReview.status === 'REJECTED' ? 'text-red-700' : 'text-amber-900'
+                  }`}
+                  title={batch.qaReview.note}
+                >
+                  تصمیم QA: {QA_REVIEW_STATE_FA[batch.qaReview.status]}
+                  {batch.qaReview.decidedBy && <span className="block font-normal text-slate-600">{batch.qaReview.decidedBy}</span>}
+                </div>
+              )}
             </div>
           )}
         </>
@@ -402,8 +448,13 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             </span>
             {onStartReprocess && batch.reprocessApproval?.status !== 'PENDING' && mayReprocess(batch) && (
               <div>
-                <button type="button" onClick={() => onStartReprocess(batch.id)} className="btn btn-sm btn-secondary">
-                  <RefreshCw className="w-3 h-3" />
+                <button
+                  type="button"
+                  onClick={() => onStartReprocess(batch.id)}
+                  aria-label={`صدور بچ ری‌پروسس برای ${batch.batchNo}`}
+                  className="btn btn-sm btn-secondary pointer-coarse:min-h-11"
+                >
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
                   صدور بچ ری‌پروسس
                 </button>
               </div>
@@ -418,17 +469,20 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setEditingId(editing ? null : batch.id)}
-                className={`btn btn-sm ${editing ? 'btn-primary' : 'btn-ghost'}`}
+                className={`btn btn-sm pointer-coarse:min-h-11 ${editing ? 'btn-primary' : 'btn-ghost'}`}
                 aria-pressed={editing}
-                aria-label={editing ? `پایان ویرایش بچ ${batch.batchNo}` : `ویرایش تاریخ برگشت، بایگانی و انحراف بچ ${batch.batchNo}`}
+                aria-label={editing ? `بستن ویرایش بچ ${batch.batchNo} (تغییرات ذخیره شده‌اند)` : `ویرایش تاریخ برگشت، بایگانی و انحراف بچ ${batch.batchNo}`}
               >
-                {editing ? <Check className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
-                {editing ? 'پایان ویرایش' : 'ویرایش'}
+                {editing ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Pencil className="w-3.5 h-3.5" aria-hidden="true" />}
+                {editing ? 'بستن ویرایش' : 'ویرایش'}
               </button>
             )}
+            {editing && <span className="text-xs text-slate-600 text-center">ذخیرهٔ خودکار</span>}
             <button
               type="button"
               data-open-batch={batch.id}
+              aria-label={`باز کردن بچ ${batch.batchNo}`}
+              aria-busy={openingId === batch.id}
               onClick={() => {
                 setOpeningId(batch.id);
                 void Promise.resolve(onOpenBatch({ batchId: batch.id, search: dashboardSearch, page: pagedBatches.page, scrollY: window.scrollY }))
@@ -436,10 +490,10 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                   .finally(() => setOpeningId(null));
               }}
               disabled={openingId !== null}
-              className="btn btn-sm btn-secondary"
+              className="btn btn-sm btn-secondary pointer-coarse:min-h-11"
               title="باز کردن بچ: پیش‌نمایش، چاپ کنترل‌شده و برگشت"
             >
-              <FileText className="w-3.5 h-3.5" />
+              {openingId === batch.id ? <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileText className="w-3.5 h-3.5" aria-hidden="true" />}
               {openingId === batch.id ? 'در حال باز کردن…' : 'باز کردن'}
             </button>
           </div>
@@ -485,19 +539,24 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             type="button"
             onClick={() => exporter.run('XLSX', selectedYear === 'ALL' ? 'همهٔ سال‌ها' : `سال ${selectedYear}`, handleExportXlsx)}
             disabled={!!exporter.busy}
-            className="btn btn-secondary"
-            title="فایل اکسل (xlsx): خلاصه، و یک برگه برای هر خط تولید با بچ‌های سال انتخاب‌شده"
+            className="btn btn-secondary pointer-coarse:min-h-11"
+            title="خروجی شامل همهٔ خطوط مجاز شما در سال انتخاب‌شده است (خلاصه + یک برگه برای هر خط)"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
             خروجی اکسل
           </button>
           </>
         }
       />
       {exporter.notice}
-      {listError && <p role="alert" className="card p-3 text-red-800">{listError} <button type="button" className="btn btn-sm btn-secondary" onClick={() => setReloadList((n) => n + 1)}>تلاش دوباره</button></p>}
-      <SavedViews screen="ledger" params={params} search={dashboardSearch} onSearch={(search) => { setDashboardSearch(search); setShowQuickResults(true); }} onParams={onParams} onRefresh={() => setReloadList((n) => n + 1)} />
-      <section className="card p-3 space-y-2" aria-label="جستجوی سریع بچ">
+      {listError && (
+        <p role="alert" className="card p-3 flex flex-wrap items-center gap-2 text-sm text-red-800 border-red-200 bg-red-50">
+          <span>{listError}</span>
+          <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => setReloadList((n) => n + 1)}>تلاش دوباره</button>
+        </p>
+      )}
+      <SavedViews screen="ledger" params={params} search={dashboardSearch} onSearch={(search) => { setDashboardSearch(search); setDebouncedSearch(search); setShowQuickResults(true); }} onParams={onParams} onRefresh={() => setReloadList((n) => n + 1)} />
+      <section ref={quickSearchBoxRef} className="relative card p-3 space-y-2" aria-label="جستجوی سریع بچ">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="batch-list-quick-search" className="text-sm font-semibold text-slate-900">جستجوی سریع شماره بچ</label>
           <span className="ui-caption text-slate-600">در {selectedYear === 'ALL' ? 'همهٔ سال‌ها' : `سال ${toPersianDigits(selectedYear)}`} و خطوط مجاز شما</span>
@@ -512,11 +571,11 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
           inputProps={{ id: 'batch-list-quick-search' }}
         />
         {showQuickResults && searchTerms(dashboardSearch).length > 0 && (
-          <div className="rounded-lg border border-slate-200 overflow-hidden" aria-live="polite">
+          <div className="sm:absolute sm:inset-x-3 sm:top-full sm:mt-1 z-20 rounded-lg border border-slate-200 bg-white sm:shadow-lg overflow-hidden" aria-live="polite">
             <p className="px-3 py-2 ui-caption text-slate-600 bg-slate-50 border-b border-slate-200">
-              {!list ? 'در حال جستجو…' : list.quickMatchCount ? `${toPersianDigits(list.quickMatchCount)} بچ یافت شد؛ برای دیدن فهرست محصول، یکی را انتخاب کنید.` : 'بچی با این شماره در سال انتخاب‌شده یافت نشد.'}
+              {isSearching || !list ? 'در حال جستجو…' : list.quickMatchCount ? `${toPersianDigits(list.quickMatchCount)} بچ یافت شد؛ برای دیدن فهرست محصول، یکی را انتخاب کنید.` : 'بچی با این شماره در سال انتخاب‌شده یافت نشد.'}
             </p>
-            {quickMatches.length > 0 && (
+            {!isSearching && quickMatches.length > 0 && (
               <ul className="max-h-64 overflow-y-auto divide-y divide-slate-100">
                 {quickMatches.slice(0, 10).map(batch => (
                   <li key={batch.id}>
@@ -527,7 +586,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                         onParams({ line: batch.unitId, product: batch.nameFa, status: null });
                         setShowQuickResults(false);
                       }}
-                      className="w-full min-h-11 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-right hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+                      className="w-full min-h-11 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-start hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
                     >
                       <span className="font-mono-num font-semibold text-slate-900" dir="ltr">{batch.batchNo}</span>
                       <span className="text-xs text-slate-600">{PRODUCTION_UNITS.find(unit => unit.id === batch.unitId)?.nameFa} · {batch.nameFa}</span>
@@ -536,7 +595,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                 ))}
               </ul>
             )}
-            {(list?.quickMatchCount ?? 0) > 10 && <p className="px-3 py-2 ui-caption text-slate-600">۱۰ نتیجهٔ نخست نمایش داده شده است؛ شماره را دقیق‌تر وارد کنید.</p>}
+            {!isSearching && (list?.quickMatchCount ?? 0) > 10 && <p className="px-3 py-2 ui-caption text-slate-600">۱۰ نتیجهٔ نخست نمایش داده شده است؛ شماره را دقیق‌تر وارد کنید.</p>}
           </div>
         )}
       </section>
@@ -545,44 +604,60 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
         {/* Navigation Breadcrumb inside Hierarchy */}
         <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedUnitId(null);
-                setSelectedSubstanceName(null);
-              }}
-              className={`touch-hit hover:text-brand-800 transition-colors cursor-pointer ${
-                !selectedUnitId ? 'text-brand-800 font-bold' : 'text-slate-600'
-              }`}
-            >
-              خطوط تولید ({toPersianDigits(visibleUnits.length)} خط)
-            </button>
-
+          <nav aria-label="مسیر فهرست بچ‌ها" className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             {selectedUnitId && (
-              <>
-                <ChevronLeft className="w-3.5 h-3.5 text-slate-500" />
+              <button
+                type="button"
+                onClick={() => (selectedSubstanceName ? setSelectedSubstanceName(null) : setSelectedUnitId(null))}
+                className="md:hidden btn btn-sm btn-ghost px-2 pointer-coarse:min-h-11 text-slate-700"
+                aria-label={selectedSubstanceName ? 'بازگشت به فهرست مواد خط' : 'بازگشت به خطوط تولید'}
+              >
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <ol className="flex flex-wrap items-center gap-2">
+              <li>
                 <button
                   type="button"
-                  onClick={() => setSelectedSubstanceName(null)}
-                  className={`touch-hit hover:text-brand-800 transition-colors cursor-pointer ${
-                    !selectedSubstanceName ? 'text-brand-800 font-bold' : 'text-slate-600'
+                  onClick={() => {
+                    setSelectedUnitId(null);
+                    setSelectedSubstanceName(null);
+                  }}
+                  aria-current={!selectedUnitId ? 'page' : undefined}
+                  className={`touch-hit pointer-coarse:min-h-11 hover:text-brand-800 transition-colors cursor-pointer ${
+                    !selectedUnitId ? 'text-brand-800 font-bold' : 'text-slate-600'
                   }`}
                 >
-                  {PRODUCTION_UNITS.find((u) => u.id === selectedUnitId)?.nameFa} ({toPersianDigits(activeUnitSummary?.substanceCount || 0)} ماده در حال تولید)
+                  خطوط تولید ({toPersianDigits(visibleUnits.length)} خط)
                 </button>
-              </>
-            )}
+              </li>
 
-            {selectedSubstanceName && (
-              <>
-                <ChevronLeft className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-slate-900 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                  {selectedSubstanceName}
-                </span>
-              </>
-            )}
-          </div>
+              {selectedUnitId && (
+                <li className="flex items-center gap-2">
+                  <ChevronLeft className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSubstanceName(null)}
+                    aria-current={!selectedSubstanceName ? 'page' : undefined}
+                    className={`touch-hit pointer-coarse:min-h-11 hover:text-brand-800 transition-colors cursor-pointer ${
+                      !selectedSubstanceName ? 'text-brand-800 font-bold' : 'text-slate-600'
+                    }`}
+                  >
+                    {PRODUCTION_UNITS.find((u) => u.id === selectedUnitId)?.nameFa} ({toPersianDigits(activeUnitSummary?.substanceCount || 0)} ماده در حال تولید)
+                  </button>
+                </li>
+              )}
+
+              {selectedSubstanceName && (
+                <li className="flex items-center gap-2">
+                  <ChevronLeft className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                  <span aria-current="page" className="chip chip-neutral font-bold text-slate-900">
+                    {selectedSubstanceName}
+                  </span>
+                </li>
+              )}
+            </ol>
+          </nav>
 
           <div className="text-xs text-slate-600">
             گزارش سال شمسی: <strong className="font-mono-num text-slate-900">{selectedYear === 'ALL' ? 'همه سال‌ها' : toPersianDigits(selectedYear)}</strong>
@@ -594,24 +669,30 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
            ========================================================================= */}
         {!selectedUnitId && (
           // One row per line, so the lines compare down each column; a row opens the line's products
-          <div>
+          <div aria-busy={!list}>
+            {!list && (
+              <div role="status" className="px-5 py-3 flex items-center gap-2 text-xs text-slate-600 bg-slate-50/50 border-b border-slate-100">
+                <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none text-brand-800" aria-hidden="true" />
+                در حال بارگذاری آمار خطوط تولید…
+              </div>
+            )}
             <ul className="md:hidden divide-y divide-slate-200" aria-label="خطوط تولید">
               {unitSummaries.map(item => (
                 <li key={item.unit.id}>
-                  <button type="button" onClick={() => setSelectedUnitId(item.unit.id)} className="w-full p-3 text-right space-y-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer">
+                  <button type="button" onClick={() => setSelectedUnitId(item.unit.id)} className="w-full p-3 text-start space-y-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer">
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0">
                         <span className="block font-semibold text-slate-900">{item.unit.nameFa}</span>
-                        <span className="block text-xs text-slate-600" dir="ltr" lang="en">{item.unit.nameEn}</span>
+                        <span className="block text-xs text-slate-600 text-end" dir="ltr" lang="en">{item.unit.nameEn}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 text-xs text-slate-600"><span dir="ltr" className="font-mono-num">{item.unit.code}</span><ChevronLeft className="w-4 h-4" /></span>
+                      <span className="inline-flex items-center gap-1 shrink-0 text-xs text-slate-600"><span dir="ltr" className="font-mono-num">{item.unit.code}</span><ChevronLeft className="w-4 h-4 text-slate-500" aria-hidden="true" /></span>
                     </span>
                     <span className="grid grid-cols-2 gap-2 text-xs text-slate-600">
-                      <span>مواد در حال ساخت: <Count n={item.substanceCount} /></span>
-                      <span>بچ صادرشده: <Count n={item.totalBatches} /></span>
-                      <span>بایگانی‌شده: <Count n={item.archivedCount} /></span>
-                      <span>انحراف: <Count n={item.deviationCount} warn /></span>
-                      <span>ری‌پروسس: <Count n={item.reprocessedCount} warn /></span>
+                      <span>مواد در حال ساخت: {list ? <Count n={item.substanceCount} /> : '…'}</span>
+                      <span>بچ صادرشده: {list ? <Count n={item.totalBatches} /> : '…'}</span>
+                      <span>بایگانی‌شده: {list ? <Count n={item.archivedCount} /> : '…'}</span>
+                      <span>انحراف: {list ? <Count n={item.deviationCount} warn /> : '…'}</span>
+                      <span>ری‌پروسس: {list ? <Count n={item.reprocessedCount} warn /> : '…'}</span>
                     </span>
                   </button>
                 </li>
@@ -621,13 +702,13 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             <table className="table-ui">
               <thead>
                 <tr>
-                  <th className={th}>خط تولید</th>
-                  <th className={`${th} max-md:hidden`}>مواد در حال ساخت</th>
-                  <th className={th}>بچ صادرشده</th>
-                  <th className={`${th} max-md:hidden`}>برگشت و بایگانی‌شده</th>
-                  <th className={th}>انحراف</th>
-                  <th className={th}>ری‌پروسس</th>
-                  <th className="w-8 max-md:hidden" aria-hidden="true" />
+                  <th scope="col" className={th}>خط تولید</th>
+                  <th scope="col" className={`${th} max-md:hidden`}>مواد در حال ساخت</th>
+                  <th scope="col" className={th}>بچ صادرشده</th>
+                  <th scope="col" className={`${th} max-md:hidden`}>بایگانی‌شده</th>
+                  <th scope="col" className={th}>انحراف</th>
+                  <th scope="col" className={th}>ری‌پروسس</th>
+                  <th scope="col" className="w-8 max-md:hidden" aria-hidden="true" />
                 </tr>
               </thead>
               <tbody>
@@ -638,7 +719,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                       setSelectedUnitId(item.unit.id);
                       setSelectedSubstanceName(null);
                     }}
-                    className="cursor-pointer hover:bg-slate-50"
+                    className="cursor-pointer hover:bg-slate-50 focus-within:bg-brand-50/60"
                   >
                     <td className={td}>
                       <button
@@ -648,32 +729,32 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                           setSelectedUnitId(item.unit.id);
                           setSelectedSubstanceName(null);
                         }}
-                        className="grid w-full grid-cols-1 items-baseline gap-x-3 gap-y-0.5 text-right md:grid-cols-[minmax(4rem,max-content)_1fr] cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-brand-600"
+                        className="grid w-full grid-cols-1 items-baseline gap-x-3 gap-y-0.5 text-start md:grid-cols-[minmax(4rem,max-content)_1fr] cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-brand-600"
                       >
                         <bdi dir="auto" className="whitespace-nowrap font-semibold text-slate-900">{item.unit.nameFa}</bdi>
-                        <span dir="ltr" className="max-md:hidden justify-self-start font-mono-num text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded whitespace-nowrap">{item.unit.code}</span>
-                        <span className="col-span-full min-w-0 wrap-anywhere text-right text-xs text-slate-600" dir="ltr" lang="en">
+                        <span dir="ltr" className="max-md:hidden justify-self-start chip chip-neutral font-mono-num whitespace-nowrap">{item.unit.code}</span>
+                        <span className="col-span-full min-w-0 wrap-anywhere text-end text-xs text-slate-600" dir="ltr" lang="en">
                           {item.unit.nameEn}
                         </span>
                       </button>
                     </td>
                     <td className={`${td} max-md:hidden`}>
-                      <Count n={item.substanceCount} />
+                      {list ? <Count n={item.substanceCount} /> : <span className="text-slate-500">…</span>}
                     </td>
                     <td className={td}>
-                      <Count n={item.totalBatches} />
+                      {list ? <Count n={item.totalBatches} /> : <span className="text-slate-500">…</span>}
                     </td>
                     <td className={`${td} max-md:hidden`}>
-                      <PartOf part={item.archivedCount} whole={item.totalBatches} />
+                      {list ? <PartOf part={item.archivedCount} whole={item.totalBatches} /> : <span className="text-slate-500">…</span>}
                     </td>
                     <td className={td}>
-                      <Count n={item.deviationCount} warn />
+                      {list ? <Count n={item.deviationCount} warn /> : <span className="text-slate-500">…</span>}
                     </td>
                     <td className={td}>
-                      <Count n={item.reprocessedCount} warn />
+                      {list ? <Count n={item.reprocessedCount} warn /> : <span className="text-slate-500">…</span>}
                     </td>
-                    <td className="pl-3 text-slate-400 max-md:hidden" aria-hidden="true">
-                      <ChevronLeft className="w-4 h-4" />
+                    <td className="pe-3 text-slate-500 max-md:hidden" aria-hidden="true">
+                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                     </td>
                   </tr>
                 ))}
@@ -693,86 +774,104 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
               <p className="ui-caption text-slate-600 mt-0.5">برای ثبت تاریخ برگشت و بایگانی، ماده را انتخاب کنید.</p>
             </div>
 
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <ul className="md:hidden divide-y divide-slate-200" aria-label="مواد و محصولات خط تولید">
-                {activeUnitSummary && (list?.substances ?? []).map(row => (
-                  <li key={row.name}>
-                    <button type="button" onClick={() => setSelectedSubstanceName(row.name)} className="w-full p-3 text-right space-y-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="min-w-0">
-                          <span className="block font-semibold text-slate-900">{row.name}</span>
-                          {row.nameEn && <span className="block text-xs text-slate-600" dir="ltr" lang="en">{row.nameEn}</span>}
-                        </span>
-                        <ChevronLeft className="w-4 h-4 shrink-0 text-slate-500" />
-                      </span>
-                      <span className="grid grid-cols-2 gap-2 text-xs text-slate-600">
-                        <span>بچ‌رکورد: <Count n={row.total} /></span>
-                        <span>بایگانی‌شده: <Count n={row.archived} /></span>
-                        <span>انحراف: <Count n={row.deviations} warn /></span>
-                        <span>ری‌پروسس: <Count n={row.reprocessed} warn /></span>
-                        {row.batchSize && <span className="col-span-2">سایز استاندارد: <span className="font-mono-num text-slate-900" dir="ltr">{row.batchSize}</span></span>}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div className="hidden md:block overflow-x-auto">
-              <table className="table-ui">
-                <thead>
-                  <tr>
-                    <th className={th}>ماده</th>
-                    <th className={th}>بچ‌رکورد</th>
-                    <th className={`${th} max-md:hidden`}>سایز بچ استاندارد</th>
-                    <th className={`${th} max-md:hidden`}>بایگانی‌شده در QA</th>
-                    <th className={th}>انحراف</th>
-                    <th className={th}>ری‌پروسس</th>
-                    <th className="w-8 max-md:hidden" aria-hidden="true" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeUnitSummary && (list?.substances ?? []).map((row) => {
-                    const { name: substanceName, total: subTotal, archived: subArchived, deviations: subDeviations, reprocessed: subReprocess } = row;
-                    return (
-                      <tr key={substanceName} onClick={() => setSelectedSubstanceName(substanceName)} className="cursor-pointer hover:bg-slate-50">
-                        <td className={td}>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedSubstanceName(substanceName);
-                            }}
-                            className="text-right cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-brand-600"
-                          >
-                            <span className="font-semibold text-slate-900">{substanceName}</span>
-                            <span className="block text-xs text-slate-600" dir="ltr">
-                              {row.nameEn}
+            <div className="border border-slate-200 rounded-xl overflow-hidden" aria-busy={!list}>
+              {!list ? (
+                <div className="p-6 flex items-center gap-2 text-sm text-slate-600" role="status">
+                  <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none text-brand-800" aria-hidden="true" />
+                  در حال بارگذاری مواد و محصولات…
+                </div>
+              ) : (list.substances ?? []).length === 0 ? (
+                <EmptyState
+                  compact
+                  title="در این سال ماده‌ای برای این خط ثبت نشده است"
+                  hint={`سال: ${selectedYear === 'ALL' ? 'همهٔ سال‌ها' : toPersianDigits(selectedYear)}؛ خط: ${activeUnitSummary?.unit.nameFa}.`}
+                  action={selectedYear !== 'ALL' ? (
+                    <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => setSelectedYear('ALL')}>نمایش همهٔ سال‌ها</button>
+                  ) : undefined}
+                />
+              ) : (
+                <>
+                  <ul className="md:hidden divide-y divide-slate-200" aria-label="مواد و محصولات خط تولید">
+                    {activeUnitSummary && (list.substances ?? []).map(row => (
+                      <li key={row.name}>
+                        <button type="button" onClick={() => setSelectedSubstanceName(row.name)} className="w-full p-3 text-start space-y-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer">
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="min-w-0">
+                              <span className="block font-semibold text-slate-900">{row.name}</span>
+                              {row.nameEn && <span className="block text-xs text-slate-600 text-end" dir="ltr" lang="en">{row.nameEn}</span>}
                             </span>
-                          </button>
-                        </td>
-                        <td className={td}>
-                          <Count n={subTotal} />
-                        </td>
-                        <td className={`${td} max-md:hidden font-mono-num`} dir="ltr">
-                          {row.batchSize}
-                        </td>
-                        <td className={`${td} max-md:hidden`}>
-                          <PartOf part={subArchived} whole={subTotal} />
-                        </td>
-                        <td className={td}>
-                          <Count n={subDeviations} warn />
-                        </td>
-                        <td className={td}>
-                          <Count n={subReprocess} warn />
-                        </td>
-                        <td className="pl-3 text-slate-400 max-md:hidden" aria-hidden="true">
-                          <ChevronLeft className="w-4 h-4" />
-                        </td>
+                            <ChevronLeft className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />
+                          </span>
+                          <span className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                            <span>بچ‌رکورد: <Count n={row.total} /></span>
+                            <span>بایگانی‌شده: <Count n={row.archived} /></span>
+                            <span>انحراف: <Count n={row.deviations} warn /></span>
+                            <span>ری‌پروسس: <Count n={row.reprocessed} warn /></span>
+                            {row.batchSize && <span className="col-span-2">سایز استاندارد: <span className="font-mono-num text-slate-900" dir="ltr">{row.batchSize}</span></span>}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden md:block overflow-x-auto">
+                  <table className="table-ui">
+                    <thead>
+                      <tr>
+                        <th scope="col" className={th}>ماده</th>
+                        <th scope="col" className={th}>بچ‌رکورد</th>
+                        <th scope="col" className={`${th} max-md:hidden`}>سایز بچ استاندارد</th>
+                        <th scope="col" className={`${th} max-md:hidden`}>بایگانی‌شده</th>
+                        <th scope="col" className={th}>انحراف</th>
+                        <th scope="col" className={th}>ری‌پروسس</th>
+                        <th scope="col" className="w-8 max-md:hidden" aria-hidden="true" />
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {activeUnitSummary && (list.substances ?? []).map((row) => {
+                        const { name: substanceName, total: subTotal, archived: subArchived, deviations: subDeviations, reprocessed: subReprocess } = row;
+                        return (
+                          <tr key={substanceName} onClick={() => setSelectedSubstanceName(substanceName)} className="cursor-pointer hover:bg-slate-50 focus-within:bg-brand-50/60">
+                            <td className={td}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedSubstanceName(substanceName);
+                                }}
+                                className="text-start cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-brand-600"
+                              >
+                                <span className="font-semibold text-slate-900">{substanceName}</span>
+                                <span className="block text-xs text-slate-600 text-end" dir="ltr">
+                                  {row.nameEn}
+                                </span>
+                              </button>
+                            </td>
+                            <td className={td}>
+                              <Count n={subTotal} />
+                            </td>
+                            <td className={`${td} max-md:hidden font-mono-num`} dir="ltr">
+                              {row.batchSize}
+                            </td>
+                            <td className={`${td} max-md:hidden`}>
+                              <PartOf part={subArchived} whole={subTotal} />
+                            </td>
+                            <td className={td}>
+                              <Count n={subDeviations} warn />
+                            </td>
+                            <td className={td}>
+                              <Count n={subReprocess} warn />
+                            </td>
+                            <td className="pe-3 text-slate-500 max-md:hidden" aria-hidden="true">
+                              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -785,17 +884,17 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             {/* Header of Level 3 */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-bold text-slate-900">
                     بچ‌رکوردهای ماده: {selectedSubstanceName}
                   </h3>
-                  <span className="text-xs bg-brand-50 text-brand-800 px-2 py-0.5 rounded font-bold">
+                  <span className="chip chip-info font-bold">
                     {activeUnitSummary?.unit.nameFa}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 mt-0.5">
                   {canTrack
-                    ? 'برای ثبت تاریخ برگشت، بایگانی یا انحراف، «ویرایش» همان ردیف را بزنید. تاریخ صدور از صدور کنترل‌شده می‌آید.'
+                    ? 'برای ثبت تاریخ برگشت، بایگانی یا انحراف، «ویرایش» همان ردیف را بزنید؛ تغییرات بلافاصله ذخیره می‌شوند. تاریخ صدور از صدور کنترل‌شده می‌آید.'
                     : 'تاریخ‌های صدور، برگشت و بایگانی، انحراف و ری‌پروسس هر بچ'}
                 </p>
               </div>
@@ -812,7 +911,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                         type="button"
                         aria-pressed={statusFilter === f.id}
                         onClick={() => setStatusFilter(f.id)}
-                        className={`h-7 px-2 rounded font-semibold transition-colors cursor-pointer ${
+                        className={`h-7 pointer-coarse:min-h-11 px-2.5 rounded font-semibold transition-colors cursor-pointer ${
                           statusFilter === f.id ? `bg-white shadow-xs ${f.tone}` : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
@@ -826,9 +925,9 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
             {(dashboardSearch || statusFilter !== 'ALL') && (
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600" aria-label="فیلترهای فعال">
                 <span>فیلترهای فعال:</span>
-                {dashboardSearch && <span className="rounded bg-slate-100 px-2 py-1">جستجو: <bdi dir="auto">{dashboardSearch}</bdi></span>}
-                {statusFilter !== 'ALL' && <span className="rounded bg-slate-100 px-2 py-1">وضعیت: {STATUS_FILTERS.find(f => f.id === statusFilter)?.label}</span>}
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setDashboardSearch(''); setStatusFilter('ALL'); }}>پاک‌کردن فیلترها</button>
+                {dashboardSearch && <span className="chip chip-neutral">جستجو: <bdi dir="auto">{dashboardSearch}</bdi></span>}
+                {statusFilter !== 'ALL' && <span className="chip chip-neutral">وضعیت: {STATUS_FILTERS.find(f => f.id === statusFilter)?.label}</span>}
+                <button type="button" className="btn btn-sm btn-ghost pointer-coarse:min-h-11" onClick={() => { setDashboardSearch(''); setDebouncedSearch(''); setStatusFilter('ALL'); }}>پاک‌کردن فیلترها</button>
               </div>
             )}
 
@@ -840,14 +939,14 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                   title="بچ‌رکوردی با این فیلترها یافت نشد"
                   hint={`سال: ${selectedYear === 'ALL' ? 'همهٔ سال‌ها' : toPersianDigits(selectedYear)}؛ خط: ${activeUnitSummary?.unit.nameFa}؛ محصول: ${selectedSubstanceName}${dashboardSearch ? `؛ جستجو: ${dashboardSearch}` : ''}${statusFilter !== 'ALL' ? `؛ وضعیت: ${STATUS_FILTERS.find(f => f.id === statusFilter)?.label}` : ''}.`}
                   action={dashboardSearch || statusFilter !== 'ALL' ? (
-                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => { setDashboardSearch(''); setStatusFilter('ALL'); }}>پاک‌کردن فیلترها</button>
+                    <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => { setDashboardSearch(''); setDebouncedSearch(''); setStatusFilter('ALL'); }}>پاک‌کردن فیلترها</button>
                   ) : selectedYear !== 'ALL' ? (
-                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSelectedYear('ALL')}>نمایش همهٔ سال‌ها</button>
+                    <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => setSelectedYear('ALL')}>نمایش همهٔ سال‌ها</button>
                   ) : undefined}
                 />
               ) : (
                 <>
-                  <SortSelect columns={ledgerColumns} sort={ledgerSort.sort} onChange={ledgerSort.setSortParam} className="md:hidden px-4 pt-3" />
+                  <SortSelect columns={LEDGER_COLUMNS} sort={ledgerSort.sort} onChange={ledgerSort.setSortParam} className="md:hidden px-4 pt-3" />
                   <ul className="md:hidden divide-y divide-slate-200 text-sm">
                     {pagedBatches.items.map((batch, idx) => {
                       const c = ledgerCells(batch, idx);
@@ -882,35 +981,35 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                     <table className="table-ui border-collapse">
                       <thead>
                         <tr>
-                          <th className="p-3 w-10 text-center">ردیف</th>
-                          {ledgerColumns.map((c, i) => (
+                          <th scope="col" className="p-2.5 w-10 text-center">ردیف</th>
+                          {LEDGER_COLUMNS.map((c, i) => (
                             <SortTh
                               key={c.key}
                               label={c.label}
                               sortKey={c.key}
                               sort={ledgerSort.sort}
                               onSort={ledgerSort.onSort}
-                              // Long titles break into two lines, so the table fits beside the sidebar
-                              className={`p-3 whitespace-normal [&_button]:whitespace-normal ${['w-36', 'w-24', 'w-28', 'w-44', 'w-44', 'w-36', 'w-48'][i]}`}
+                              // Compact flexible widths reduce horizontal scroll beside the sidebar
+                              className={`p-2.5 whitespace-normal [&_button]:whitespace-normal [&_button]:text-start ${['min-w-32', 'min-w-20', 'min-w-24', 'min-w-32', 'min-w-32', 'min-w-32', 'min-w-32'][i]}`}
                             />
                           ))}
-                          <th className="p-3 w-28 text-center">عملیات</th>
+                          <th scope="col" className="sticky end-0 z-10 bg-slate-50 border-s border-slate-200 p-2.5 w-28 text-center">عملیات</th>
                         </tr>
                       </thead>
                       <tbody className="bg-white">
                         {pagedBatches.items.map((batch, idx) => {
                           const c = ledgerCells(batch, idx);
                           return (
-                            <tr key={batch.id} className={`transition-colors ${c.editing ? 'bg-amber-50/50 outline outline-2 -outline-offset-2 outline-amber-300' : 'hover:bg-slate-50'}`}>
-                              <td className="p-3 text-center font-mono-num text-slate-600 font-semibold">{c.no}</td>
-                              <td className="p-3">{c.batchNo}</td>
-                              <td className="p-3 font-mono-num">{c.size}</td>
-                              <td className="p-3">{c.issue}</td>
-                              <td className="p-3">{c.ret}</td>
-                              <td className="p-3">{c.archive}</td>
-                              <td className="p-3">{c.deviation}</td>
-                              <td className="p-3">{c.reprocess}</td>
-                              <td className="p-3 text-center">{c.actions}</td>
+                            <tr key={batch.id} className={`group transition-colors ${c.editing ? 'bg-amber-50/50 outline outline-2 -outline-offset-2 outline-amber-300' : 'hover:bg-slate-50'}`}>
+                              <td className="p-2.5 text-center font-mono-num text-slate-600 font-semibold">{c.no}</td>
+                              <td className="p-2.5">{c.batchNo}</td>
+                              <td className="p-2.5 font-mono-num">{c.size}</td>
+                              <td className="p-2.5">{c.issue}</td>
+                              <td className="p-2.5">{c.ret}</td>
+                              <td className="p-2.5">{c.archive}</td>
+                              <td className="p-2.5">{c.deviation}</td>
+                              <td className="p-2.5">{c.reprocess}</td>
+                              <td className={`sticky end-0 border-s border-slate-200 p-2.5 text-center transition-colors ${c.editing ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50'}`}>{c.actions}</td>
                             </tr>
                           );
                         })}

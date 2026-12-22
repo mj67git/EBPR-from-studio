@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BetweenHorizontalEnd,
+  ChevronLeft,
   ChevronUp,
   ClipboardPaste,
   Search,
@@ -43,6 +44,7 @@ import { Menu, MenuGroup } from './ui/Menu';
 import { notifySuccess } from './ui/Toast';
 import { useRowDrag } from './ui/useRowDrag';
 import { emptyHistory, recordChange, redoStep, undoStep } from '../domain/editHistory';
+import { deepEqual } from '../domain/diff';
 import { changeCount, draftChanges } from '../domain/draftChanges';
 import { FindReplacePanel } from './FindReplacePanel';
 import { PasteMaterialsDialog } from './PasteMaterialsDialog';
@@ -76,6 +78,7 @@ import type { EditorTab } from '../domain/importDraft';
 import { DirectionInput } from './ui/DirectionInput';
 import { RichTextField } from './ui/RichTextField';
 import { useVisibleUnits } from '../hooks/useVisibleUnits';
+import { scrollBehavior } from '../utils/motion';
 
 interface BprEditorDrawerProps {
   product: BprProduct;
@@ -111,13 +114,13 @@ interface BprEditorDrawerProps {
 function DropLine({ end = false }: { end?: boolean }) {
   return (
     <span className={`pointer-events-none absolute inset-x-0 ${end ? '-bottom-px' : '-top-px'} z-10 h-0.5 bg-brand-600`} aria-hidden="true">
-      <span className="absolute -right-1 -top-1 w-2.5 h-2.5 rounded-full bg-brand-600" />
+      <span className="absolute -start-1 -top-1 w-2.5 h-2.5 rounded-full bg-brand-600" />
     </span>
   );
 }
 
-const MENU_TRIGGER_CLASS = 'grid place-items-center w-7 h-7 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 cursor-pointer';
-const GRIP_CLASS = 'grid place-items-center w-5 h-7 shrink-0 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-grab active:cursor-grabbing';
+const MENU_TRIGGER_CLASS = 'grid place-items-center w-7 h-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 cursor-pointer';
+const GRIP_CLASS = 'grid place-items-center w-5 h-7 pointer-coarse:min-h-11 pointer-coarse:w-7 shrink-0 rounded text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-grab active:cursor-grabbing';
 
 interface ClosedStepRowProps {
   step: ManufacturingStep;
@@ -167,7 +170,7 @@ const ClosedStepRow = memo(function ClosedStepRow({
     : resolveDescription(step).trim()
       ? richText(resolveDescription(step))
       : '—';
-  const markClass = added ? 'border-r-4 border-r-emerald-500' : changed ? 'border-r-4 border-r-amber-500' : '';
+  const markClass = added ? 'border-s-2 border-s-emerald-600 bg-emerald-50/30' : changed ? 'border-s-2 border-s-amber-500 bg-amber-50/35' : '';
   const getMenu = useCallback(() => stepMenuRef.current(step, idx), [stepMenuRef, step, idx]);
 
   return (
@@ -202,26 +205,26 @@ const ClosedStepRow = memo(function ClosedStepRow({
           <span className={`font-mono-num ${hasProblem ? 'font-bold text-amber-800' : 'text-slate-500'}`}>{toPersianDigits(idx + 1)}</span>
         </div>
         {(added || changed) && (
-          <span className="sr-only">
-            {added ? <span className="chip chip-success shrink-0">تازه</span> : <span className="chip chip-warning shrink-0">تغییر کرده</span>}
+          <span className={`chip shrink-0 ${added ? 'chip-success' : 'chip-warning'}`}>
+            {added ? 'تازه' : 'تغییر کرده'}
           </span>
         )}
         <button
           type="button"
           onClick={() => onOpen(step.id)}
           aria-expanded={false}
-          className={`flex-1 min-w-0 grid ${panel ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[8.5rem_minmax(0,1fr)_auto]'} items-center gap-3 text-right rounded-md px-1 py-1 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand-600`}
+          className={`flex-1 min-w-0 grid ${panel ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[8.5rem_minmax(0,1fr)_auto]'} items-center gap-3 text-start rounded-md px-1 py-1 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand-600`}
         >
           <span className="sr-only">باز کردن مرحلهٔ {toPersianDigits(idx + 1)}: </span>
           <span className={`truncate ${panel ? 'hidden' : ''} ${sameEquipmentAbove ? 'text-slate-500' : 'text-slate-600'}`}>
             {step.remarksRow ? (
               <span className="inline-flex items-center gap-1">
-                <NotebookPen className="w-3.5 h-3.5" />
+                <NotebookPen className="w-3.5 h-3.5" aria-hidden="true" />
                 ردیف توضیحات
               </span>
             ) : step.chart ? (
               <span className="inline-flex items-center gap-1">
-                <Table2 className="w-3.5 h-3.5" />
+                <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
                 جدول
               </span>
             ) : sameEquipmentAbove ? (
@@ -238,8 +241,8 @@ const ClosedStepRow = memo(function ClosedStepRow({
               </span>
             ))}
             {values.length > 2 && <span className="ui-caption text-slate-500">+{toPersianDigits(values.length - 2)}</span>}
-            {step.critical && <span className="rounded-full border border-slate-300 px-1.5 ui-caption text-slate-700">بحرانی</span>}
-            {step.forceNewPage && <span className="rounded-full border border-slate-300 px-1.5 ui-caption text-slate-700">صفحهٔ جدید</span>}
+            {step.critical && <span className="rounded-md border border-slate-300 px-1.5 ui-caption text-slate-700">بحرانی</span>}
+            {step.forceNewPage && <span className="rounded-md border border-slate-300 px-1.5 ui-caption text-slate-700">صفحهٔ جدید</span>}
           </span>
         </button>
         <div className="flex items-center gap-1">
@@ -286,14 +289,19 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
   const history = useRef(emptyHistory<BprProduct>());
   const latest = useRef(product);
   latest.current = product;
-  const [, setHistoryShown] = useState(0);
+  const [historyFlags, setHistoryFlags] = useState({ canUndo: false, canRedo: false });
+  const syncHistoryFlags = () => {
+    const canUndo = history.current.past.length > 0;
+    const canRedo = history.current.future.length > 0;
+    setHistoryFlags((prev) => (prev.canUndo === canUndo && prev.canRedo === canRedo ? prev : { canUndo, canRedo }));
+  };
   useEffect(() => {
     history.current = emptyHistory();
-    setHistoryShown((n) => n + 1);
+    setHistoryFlags({ canUndo: false, canRedo: false });
   }, [product.id]);
   const change = (updater: (prev: BprProduct) => BprProduct, ownStep = false) => {
     history.current = recordChange(history.current, latest.current, Date.now(), ownStep);
-    setHistoryShown((n) => n + 1);
+    syncHistoryFlags();
     commitProduct(updater);
   };
   const onUpdateProduct = (updater: (prev: BprProduct) => BprProduct) => change(updater);
@@ -303,7 +311,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
     const r = to(history.current, latest.current);
     if (!r) return;
     history.current = r.history;
-    setHistoryShown((n) => n + 1);
+    syncHistoryFlags();
     commitProduct(() => r.value);
   };
   const undo = () => travel(undoStep);
@@ -327,8 +335,13 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
         setFindOpen(true);
         return;
       }
-      // Inside the Find/Replace panel inputs, let the browser's own text undo work
-      if (target?.closest('[data-find-panel]')) return;
+      // Inside text inputs or the Find/Replace panel, let the browser's native text undo work
+      if (
+        target?.closest('[data-find-panel]') ||
+        (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
+      ) {
+        return;
+      }
       if (key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undoRef.current();
@@ -514,7 +527,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
     [pagination.pages]
   );
   const mark = (added: boolean, changed: boolean) =>
-    added ? 'border-r-4 border-r-emerald-500' : changed ? 'border-r-4 border-r-amber-500' : '';
+    added ? 'border-s-2 border-s-emerald-600 bg-emerald-50/30' : changed ? 'border-s-2 border-s-amber-500 bg-amber-50/35' : '';
   const markChip = (added: boolean, changed: boolean) =>
     added ? (
       <span className="chip chip-success shrink-0">تازه</span>
@@ -523,7 +536,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
     ) : null;
   const tabCount = (n: number) =>
     changes && n > 0 ? (
-      <span className="mr-1 inline-grid min-w-[1.1rem] h-[1.1rem] place-items-center rounded-full bg-amber-100 px-1 ui-caption font-bold text-amber-900" title={`${toPersianDigits(n)} تغییر نسبت به ${baselineLabel}`}>
+      <span className="ms-1 inline-grid min-w-[1.1rem] h-[1.1rem] place-items-center rounded-full bg-amber-100 px-1 ui-caption font-bold text-amber-900" title={`${toPersianDigits(n)} تغییر نسبت به ${baselineLabel}`}>
         {toPersianDigits(n)}
       </span>
     ) : null;
@@ -535,6 +548,34 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
   // One step is open with all its fields; the others are one line each
   const [openStepId, setOpenStepId] = useState<string | null>(null);
   const problemsRef = useRef<HTMLDetailsElement>(null);
+  const changesRef = useRef<HTMLDetailsElement>(null);
+  const focusTimerRef = useRef<number | null>(null);
+  // Dismiss problems/changes popovers on outside click or Escape
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (problemsRef.current?.open && !problemsRef.current.contains(target)) {
+        problemsRef.current.removeAttribute('open');
+      }
+      if (changesRef.current?.open && !changesRef.current.contains(target)) {
+        changesRef.current.removeAttribute('open');
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (problemsRef.current?.open) problemsRef.current.removeAttribute('open');
+      if (changesRef.current?.open) changesRef.current.removeAttribute('open');
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+  useEffect(() => () => {
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
+  }, []);
   useEffect(() => {
     onOpenStep?.(openStepId);
   }, [openStepId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -553,9 +594,13 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
     }
     const row = rootRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(pendingRow.id)}"]`);
     if (!row) return;
-    row.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    row.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     row.classList.add('editor-row-focus');
-    window.setTimeout(() => row.classList.remove('editor-row-focus'), 1600);
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = window.setTimeout(() => {
+      row.classList.remove('editor-row-focus');
+      focusTimerRef.current = null;
+    }, 1600);
     if (pendingRow.focusInput) (row.querySelector<HTMLElement>('textarea') ?? row.querySelector<HTMLElement>('input, select'))?.focus({ preventScroll: true });
     setPendingRow(null);
   }, [pendingRow, activeTab, openStepId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -573,23 +618,38 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
     'EXTRA',
     ...(allowFixedPageEdit ? (['FIXED_PAGE'] as const) : []),
   ];
-  const fixedCustomizedCount = product.fixedPages
-    ? (Object.keys(product.fixedPages) as FixedPageKey[]).filter(
-        (k) => countFixedPageChanges(product.fixedPages, k) > 0
-      ).length
-    : 0;
+  const fixedCustomizedCount = useMemo(
+    () =>
+      deferredProduct.fixedPages
+        ? (Object.keys(deferredProduct.fixedPages) as FixedPageKey[]).filter(
+            (k) => countFixedPageChanges(deferredProduct.fixedPages, k) > 0
+          ).length
+        : 0,
+    [deferredProduct.fixedPages]
+  );
   const openFixedSection = (key: FixedPageKey) => {
     setSelectedFixedPage(key);
     setActiveTab('FIXED_PAGE');
     onSelectFixedPage?.(key);
   };
-  // Extra forms new, changed or removed since the version in force, by id
-  const extraChanges = (() => {
+  // Extra forms new, changed or removed since the version in force, by id (memoized on deferredProduct)
+  const extraChanges = useMemo(() => {
     if (!baseline) return 0;
-    const before = new Map((baseline.extraForms ?? []).map((f) => [f.id, JSON.stringify(f)]));
-    const now = product.extraForms ?? [];
-    return now.filter((f) => before.get(f.id) !== JSON.stringify(f)).length + [...before.keys()].filter((id) => !now.some((f) => f.id === id)).length;
-  })();
+    const beforeList = baseline.extraForms ?? [];
+    const nowList = deferredProduct.extraForms ?? [];
+    if (beforeList === nowList) return 0;
+    const before = new Map(beforeList.map((f) => [f.id, f]));
+    const nowIds = new Set(nowList.map((f) => f.id));
+    let count = 0;
+    for (const f of nowList) {
+      const prev = before.get(f.id);
+      if (!prev || !deepEqual(prev, f)) count += 1;
+    }
+    for (const f of beforeList) {
+      if (!nowIds.has(f.id)) count += 1;
+    }
+    return count;
+  }, [baseline, deferredProduct.extraForms]);
   const tabName: Record<EditorTab, string> = {
     META: 'مشخصات محصول',
     BOM: `مواد اولیه (${toPersianDigits(product.bomItems.length)})`,
@@ -621,11 +681,11 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
     },
   });
   // Materials and packaging as tables: every row on the same columns, under a header that stays in view
-  const bomCols = 'grid grid-cols-[1.25rem_1.75rem_6rem_minmax(0,1fr)_5rem_1.75rem] items-center gap-x-2 gap-y-1';
-  const pkgCols = 'grid grid-cols-[1.25rem_1.75rem_minmax(0,1fr)_5rem_7rem_1.75rem] items-center gap-x-2';
+  const bomCols = 'grid min-w-[28rem] grid-cols-[1.25rem_1.75rem_6rem_minmax(0,1fr)_5rem_1.75rem] items-center gap-x-2 gap-y-1';
+  const pkgCols = 'grid min-w-[28rem] grid-cols-[1.25rem_1.75rem_minmax(0,1fr)_5rem_7rem_1.75rem] items-center gap-x-2';
   // Beside the page the editor column scrolls, under the sticky text toolbar; otherwise the list scrolls in its own box
   const tableHead = `sticky ${panel ? 'top-[var(--text-tools-h,0px)]' : 'top-0'} z-[9] bg-slate-100 px-2 py-1.5 ui-caption font-semibold text-slate-600`;
-  const listBox = panel ? 'border border-slate-200 rounded-lg divide-y divide-slate-200' : 'max-h-[max(24rem,calc(100vh-17rem))] overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-200';
+  const listBox = panel ? 'overflow-x-auto border border-slate-200 rounded-lg divide-y divide-slate-200' : 'max-h-[max(24rem,calc(100vh-17rem))] overflow-auto border border-slate-200 rounded-lg divide-y divide-slate-200';
   /** Step a new table is being inserted after */
   const [insertTableAfter, setInsertTableAfter] = useState<number | null>(null);
   // Rows of the Weighing & Packaging form; an empty list prints the 32 default containers
@@ -688,7 +748,11 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
             <span className="text-xs text-slate-600 whitespace-nowrap">بخش پیش‌نویس</span>
             <select className="field min-w-0 flex-1 min-h-10" value={activeTab}
               onChange={(e) => setActiveTab(tabOrder.find((tab) => tab === e.target.value) ?? 'STEPS')}>
-              {tabOrder.map((tab) => <option key={tab} value={tab}>{tabName[tab]}</option>)}
+              {tabOrder.map((tab) => (
+                <option key={tab} value={tab}>
+                  {tab === 'PACKAGING' ? `${tabName.PACKAGING} (${toPersianDigits(packRows)})` : tabName[tab]}
+                </option>
+              ))}
             </select>
           </label>
           <div className={panel ? 'hidden' : 'hidden xl:flex flex-wrap items-center gap-1'} role="tablist" aria-label="بخش‌های پیش‌نویس">
@@ -770,6 +834,18 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
               {extraChanges > 0 && tabCount(extraChanges)}
               {activeTab === 'EXTRA' && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-800" />}
             </button>
+            {allowFixedPageEdit && (
+              <button
+                type="button"
+                {...tabProps('FIXED_PAGE')}
+                className={`relative h-10 px-3 text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  activeTab === 'FIXED_PAGE' ? 'text-brand-800' : 'text-slate-600 hover:text-slate-800'
+                }`}
+              >
+                {tabName.FIXED_PAGE}
+                {activeTab === 'FIXED_PAGE' && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-800" />}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pb-1 min-w-0">
@@ -778,7 +854,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
               if (problems.length === 0) {
                 return (
                   <span className="chip chip-success">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     فرمول ساخت کامل است و قابل ارسال برای تأیید است.
                   </span>
                 );
@@ -796,13 +872,13 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
               return (
                 <details ref={problemsRef} className={`text-xs ${panel ? '' : 'relative'}`}>
                   <summary className="chip chip-warning cursor-pointer list-none">
-                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                     {toPersianDigits(problems.length)} مورد باید پیش از ارسال برای تأیید تکمیل شود
                   </summary>
                   <div
                     className={`absolute top-full mt-1 z-20 max-h-72 overflow-y-auto card shadow-lg p-1.5 text-slate-700 ${
                       // In the side panel the list takes the panel's width, so the page beside it never covers it
-                      panel ? 'inset-x-0' : 'left-0 w-[min(24rem,calc(100vw-2rem))]'
+                      panel ? 'inset-x-0' : 'end-0 w-[min(24rem,calc(100vw-2rem))]'
                     }`}
                   >
                     <ul className="space-y-0.5">
@@ -811,7 +887,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                           <button
                             type="button"
                             onClick={() => goTo(p)}
-                            className="w-full min-h-7 flex items-start gap-2 rounded px-2 py-1 text-right leading-5 hover:bg-amber-50 focus-visible:bg-amber-50 cursor-pointer"
+                            className="w-full min-h-7 flex items-start gap-2 rounded px-2 py-1 text-start leading-5 hover:bg-amber-50 focus-visible:bg-amber-50 cursor-pointer"
                           >
                             <span className="shrink-0 mt-0.5 rounded bg-slate-100 px-1.5 ui-caption text-slate-600">{p.area === 'bom' ? 'مواد اولیه' : p.area === 'step' ? 'مراحل' : 'مشخصات'}</span>
                             <span>{p.message}</span>
@@ -827,14 +903,18 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
               );
             })()}
             {changes && (
-              <details className="relative text-xs">
-                <summary className="cursor-pointer list-none flex items-center gap-1 text-slate-600">
+              <details ref={changesRef} className={`text-xs ${panel ? '' : 'relative'}`}>
+                <summary className="cursor-pointer list-none flex flex-wrap items-center gap-1 text-slate-600">
                   نسبت به {baselineLabel}:
                   <span className="chip chip-warning">{toPersianDigits(changes.steps.changed.size + changes.bom.changed.size + changes.packaging.changed.size)} تغییر</span>
                   <span className="chip chip-success">{toPersianDigits(changes.steps.added.size + changes.bom.added.size + changes.packaging.added.size)} تازه</span>
                   <span className="chip chip-danger">{toPersianDigits(changes.steps.removed.length + changes.bom.removed.length + changes.packaging.removed.length)} حذف</span>
                 </summary>
-                <div className="absolute left-0 top-full mt-1 z-30 w-80 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+                <div
+                  className={`absolute top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg ${
+                    panel ? 'inset-x-0' : 'end-0 w-[min(20rem,calc(100vw-2rem))]'
+                  }`}
+                >
                   <p className="font-semibold text-slate-700 mb-1">ردیف‌های حذف‌شده نسبت به {baselineLabel}</p>
                   <ul className="space-y-1 text-slate-700">
                     {changes.steps.removed.map((x) => (
@@ -853,33 +933,33 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
             )}
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => setFindOpen((v) => !v)} aria-pressed={findOpen} className="btn btn-sm btn-ghost px-2" title="جستجو و جایگزینی در کل پیش‌نویس (Ctrl+F)">
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
                 جستجو
               </button>
               <button
                 type="button"
                 onClick={undo}
-                disabled={history.current.past.length === 0}
+                disabled={!historyFlags.canUndo}
                 className="btn btn-sm btn-ghost px-2"
                 title="واگرد آخرین تغییر (Ctrl+Z)"
               >
-                <Undo2 className="w-3.5 h-3.5" />
+                <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
                 واگرد
               </button>
               <button
                 type="button"
                 onClick={redo}
-                disabled={history.current.future.length === 0}
+                disabled={!historyFlags.canRedo}
                 className="btn btn-sm btn-ghost px-2"
                 title="ازنو: تغییری که واگرد شد دوباره انجام شود (Ctrl+Y)"
               >
-                <Redo2 className="w-3.5 h-3.5" />
+                <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
                 ازنو
               </button>
             </div>
             {onClose && (
-              <button type="button" onClick={onClose} className="btn btn-ghost btn-icon h-8 w-8" title="بستن ویرایشگر" aria-label="بستن ویرایشگر">
-                <X className="w-4 h-4" />
+              <button type="button" onClick={onClose} className="btn btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="بستن ویرایشگر" aria-label="بستن ویرایشگر">
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -902,7 +982,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
 
         {focus?.note && activeTab === focus.tab && (
           <p className="mb-3 flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-xs leading-6 text-brand-900" role="note">
-            <Info className="w-4 h-4 shrink-0 mt-1" />
+            <Info className="w-4 h-4 shrink-0 mt-1" aria-hidden="true" />
             {focus.note}
           </p>
         )}
@@ -924,23 +1004,23 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
             {product.manufacturingSteps.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-xs">
                 <div className="relative flex-1 min-w-40">
-                  <Search className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <Search className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
                   <input
                     type="text"
                     value={stepQuery}
                     onChange={(e) => setStepQuery(e.target.value)}
                     placeholder="فیلتر سریع مراحل (شماره، شرح، تجهیز، پارامتر)…"
                     aria-label="فیلتر سریع مراحل تولید"
-                    className="w-full h-8 rounded-md border border-slate-300 bg-white pr-7 pl-7 text-xs outline-none focus:border-brand-600"
+                    className="field h-8 ps-8 pe-8 text-xs"
                   />
                   {stepQuery && (
                     <button
                       type="button"
                       onClick={() => setStepQuery('')}
                       aria-label="پاک کردن فیلتر مراحل"
-                      className="absolute left-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="absolute end-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-500 hover:text-slate-700 cursor-pointer"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -976,12 +1056,12 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                       onlyStepProblems ? 'btn-primary' : 'btn-ghost text-amber-900 border border-amber-200 bg-amber-50/80 hover:bg-amber-100/80'
                     }`}
                   >
-                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                     مراحل دارای خطا ({toPersianDigits(stepProblemIndexes.size)})
                   </button>
                 )}
                 {stepFilterActive && (
-                  <span className="text-[11px] text-slate-600 font-mono-num whitespace-nowrap">
+                  <span className="text-xs text-slate-600 font-mono-num whitespace-nowrap">
                     نمایش {toPersianDigits(visibleSteps.length)} از {toPersianDigits(product.manufacturingSteps.length)}
                   </span>
                 )}
@@ -992,7 +1072,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                 <div className="px-4 py-8 text-center text-sm text-slate-600">
                   <p>هنوز مرحله‌ای برای روش ساخت تعریف نشده است.</p>
                   <button type="button" onClick={() => handleAddStep(false, false)} className="btn btn-sm btn-primary mt-3">
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     افزودن نخستین مرحله
                   </button>
                 </div>
@@ -1201,41 +1281,12 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                     </div>
 
                     {(() => {
-                      // Parameter references keep the description in step with the parameter
-                      const labels = step.measurements.filter((m) => m.parameter).map((m) => m.parameter!.label);
                       const resolved = resolveDescription(step);
-                      if (labels.length === 0 && resolved === step.operationDescription) return null;
+                      if (resolved === step.operationDescription) return null;
                       return (
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                          {labels.map((label) => (
-                            <button
-                              key={label}
-                              type="button"
-                              onClick={() =>
-                                onUpdateProduct((prev) => ({
-                                  ...prev,
-                                  manufacturingSteps: prev.manufacturingSteps.map((s) =>
-                                    s.id === step.id
-                                      ? { ...s, operationDescription: `${s.operationDescription} {${label}}`.trim() }
-                                      : s
-                                  ),
-                                }))
-                              }
-                              className="px-1.5 py-0.5 rounded border border-brand-300 bg-brand-50 text-brand-900 font-mono-num"
-                              title="درج مقدار این پارامتر در شرح عملیات"
-                              dir="ltr"
-                            >
-                              +{'{'}
-                              {label}
-                              {'}'}
-                            </button>
-                          ))}
-                          {resolved !== step.operationDescription && (
-                            <span className="text-slate-600">
-                              <span className="font-bold">متن چاپی: </span>
-                              {resolved}
-                            </span>
-                          )}
+                        <div className="text-xs text-slate-600">
+                          <span className="font-bold">متن چاپی: </span>
+                          {resolved}
                         </div>
                       );
                     })()}
@@ -1277,7 +1328,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                     {/* Settings a step seldom needs: a second signature, a new page */}
                     <details className="group text-xs text-slate-600" open={Boolean(step.critical || step.forceNewPage || step.remarksRow)}>
                       <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1 font-medium text-slate-700">
-                        <span className="transition-transform group-open:rotate-90">‹</span>
+                        <ChevronLeft className="w-3.5 h-3.5 transition-transform motion-reduce:transition-none group-open:-rotate-90" aria-hidden="true" />
                         تنظیمات بیشتر
                       </summary>
                     <div className="mt-2 flex flex-wrap items-center gap-4">
@@ -1407,7 +1458,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                   برداشتن «صفحهٔ جدید» از {toPersianDigits(product.manufacturingSteps.filter((st) => st.forceNewPage).length)} مرحله
                 </button>
               )}
-              <span className="mr-auto text-slate-500">صفحه‌ها تا ته پر می‌شوند؛ فقط «شروع در صفحهٔ جدید» صفحه را می‌شکند</span>
+              <span className="ms-auto text-slate-500">صفحه‌ها تا ته پر می‌شوند؛ فقط «شروع در صفحهٔ جدید» صفحه را می‌شکند</span>
             </div>
           </div>
         )}
@@ -1431,7 +1482,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                   prev.manufacturingSteps,
                   insertTableAfter,
                   chart,
-                  `step-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+                  rowId('step')
                 ),
               }))
             }
@@ -1479,7 +1530,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                 <span>نام ماده</span>
                 <span className="text-center">واحد</span>
                 <span />
-                <span className="col-start-3 col-span-3 font-normal">زیر هر ماده: مقدار ± تلورانس · رفتار در سایز دیگر</span>
+                <span className="col-start-3 col-span-3 font-normal">زیر هر ماده: مقدار ± تلورانس، رفتار در سایز دیگر</span>
               </div>
               {product.bomItems.length === 0 && (
                 <div className="px-4 py-8 text-center text-sm text-slate-600">
@@ -1588,13 +1639,13 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                   />
                   {changes && (changes.bom.added.has(item.id) || changes.bom.changed.has(item.id)) && (
                     // Under the row, so the row keeps its fields on one line
-                    <span className="col-span-full pr-14 flex items-center gap-2 text-slate-600">
+                    <span className="col-span-full ps-14 flex items-center gap-2 text-slate-600">
                       {markChip(changes.bom.added.has(item.id), changes.bom.changed.has(item.id))}
                       {(() => {
                         const was = changes.bom.changed.get(item.id);
                         return was ? (
                           <span>
-                            در {baselineLabel}: {was.materialName} · <span className="font-mono-num">{was.standardAmount || '—'}</span> {was.unit}
+                            در {baselineLabel}: {was.materialName}، <span className="font-mono-num">{was.standardAmount || '—'}</span> {was.unit}
                           </span>
                         ) : null;
                       })()}
@@ -1619,10 +1670,11 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                       reconciliationRows: withMoreReconciliationRows(prev.reconciliationRows, prev.bomItems, 6, () => rowId('rec')),
                     }))
                   }
-                  className="btn btn-sm btn-primary whitespace-normal h-auto min-h-8 py-1.5 text-right"
+                  className="btn btn-sm btn-primary"
+                  title="افزودن ۶ ردیف به فرم تطبیق بچ (بیش از ۲۴ ردیف، ۲ صفحه‌ای می‌شود)"
                 >
-                  <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
-                  افزودن ۶ ردیف به فرم تطبیق بچ (بیش از ۲۴ ردیف ← ۲ صفحه‌ای شدن فرم تطبیق)
+                  <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  افزودن ۶ ردیف
                 </button>
                 <button
                   type="button"
@@ -1634,10 +1686,11 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                       (prev) => ({ ...prev, reconciliationRows: reconciliationFromBom(prev.bomItems, () => rowId('rec')) })
                     )
                   }
-                  className="btn btn-sm btn-secondary whitespace-normal h-auto min-h-8 py-1.5 text-right"
+                  className="btn btn-sm btn-secondary"
+                  title="جایگزینی ردیف‌های تطبیق بچ با اقلام BOM"
                 >
-                  <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-                  همگام‌سازی خودکار ردیف‌های تطبیق بچ با اقلام BOM ({toPersianDigits(product.bomItems.length)} قلم)
+                  <FlaskConical className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  همگام‌سازی با BOM ({toPersianDigits(product.bomItems.length)} قلم)
                 </button>
                 {allowFixedPageEdit && (
                   <button
@@ -1704,7 +1757,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                       ...prev,
                       packagingMaterials: [
                         ...prev.packagingMaterials,
-                        { id: `pkg-${Date.now()}`, materialName: '', unit: '', labNo: '', requestedAmount: '', consumedAmount: '', signature: '' },
+                        blankPackagingRow(rowId('pkg')),
                       ],
                     }))
                   }
@@ -1802,7 +1855,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                       )}
                     />
                     {changes && (changes.packaging.added.has(row.id) || changes.packaging.changed.has(row.id)) && (
-                      <span className="col-span-full pr-14">{markChip(changes.packaging.added.has(row.id), changes.packaging.changed.has(row.id))}</span>
+                      <span className="col-span-full ps-14">{markChip(changes.packaging.added.has(row.id), changes.packaging.changed.has(row.id))}</span>
                     )}
                   </div>
                 );
@@ -1843,8 +1896,9 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
         {activeTab === 'META' && (
           <div className={`grid grid-cols-1 ${panel ? 'sm:grid-cols-2' : 'md:grid-cols-4'} gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs`}>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">نام فارسی محصول:</label>
+              <label htmlFor="meta-name-fa" className="block font-semibold text-slate-700 mb-1">نام فارسی محصول:</label>
               <input
+                id="meta-name-fa"
                 type="text"
                 value={product.nameFa}
                 onChange={(e) =>
@@ -1857,43 +1911,48 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                   })
                 }
                 title="اعداد با رقم لاتین و فاصله پیش از ٪ نوشته می‌شوند (مثلاً 8.5 %)"
-                className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"
+                className="field h-9 text-xs"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="meta-name-en" className="block font-semibold text-slate-700 mb-1">
                 نام انگلیسی محصول (Product Name):
               </label>
               <input
+                id="meta-name-en"
                 type="text"
                 dir="ltr"
-                aria-label="نام انگلیسی محصول"
                 value={product.nameEn}
                 onChange={(e) =>
                   onUpdateProduct((prev) => ({ ...prev, nameEn: e.target.value }))
                 }
-                className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"
+                className="field h-9 text-xs"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="meta-batch-size" className="block font-semibold text-slate-700 mb-1">
                 سایز بچ مرجع فرمول (Reference Batch Size):
               </label>
               <div className="flex gap-1.5" dir="ltr">
                 <NumberField
                   value={product.batchSizeNumeric || undefined}
                   ariaLabel="سایز بچ مرجع فرمول"
-                  onChange={(value) => {
-                    if (value === undefined) return;
+                  onChange={(value, text) => {
+                    if (value === undefined) {
+                      if (text.trim() !== '') return;
+                      onUpdateProduct((prev) => ({ ...prev, batchSizeNumeric: 0, batchSize: '' }));
+                      return;
+                    }
                     onUpdateProduct((prev) => ({
                       ...prev,
                       batchSizeNumeric: value,
                       batchSize: `${value} ${prev.batchSizeUnit}`.trim(),
                     }));
                   }}
-                  className="w-full !text-left px-2.5 py-1.5 text-sm"
+                  className="field h-9 !text-left text-sm"
                 />
                 <input
+                  id="meta-batch-size"
                   aria-label="واحد سایز بچ"
                   value={product.batchSizeUnit}
                   onChange={(e) =>
@@ -1903,7 +1962,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                       batchSize: `${prev.batchSizeNumeric} ${e.target.value}`.trim(),
                     }))
                   }
-                  className="w-16 bg-white border border-slate-300 rounded px-2 py-1.5 font-mono-num text-center"
+                  className="field h-9 w-16 px-2 font-mono-num text-center text-xs"
                 />
               </div>
               <p className="text-xs text-slate-600 mt-1">
@@ -1911,9 +1970,9 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
               </p>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">واحد تولیدی:</label>
+              <label htmlFor="meta-unit" className="block font-semibold text-slate-700 mb-1">واحد تولیدی:</label>
               <select
-                aria-label="واحد تولیدی"
+                id="meta-unit"
                 value={product.unitId}
                 disabled={!!unitLockedReason}
                 aria-describedby={unitLockedReason ? 'editor-unit-locked' : undefined}
@@ -1923,7 +1982,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                     unitId: e.target.value as ProductionUnitId,
                   }))
                 }
-                className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 disabled:bg-slate-100 disabled:text-slate-600"
+                className="field h-9 text-xs"
               >
                 {visibleUnits.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -1938,9 +1997,9 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
               )}
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">نوع محصول:</label>
+              <label htmlFor="meta-type" className="block font-semibold text-slate-700 mb-1">نوع محصول:</label>
               <select
-                aria-label="نوع محصول"
+                id="meta-type"
                 value={product.productType}
                 onChange={(e) => {
                   const type = e.target.value as ProductType;
@@ -1953,7 +2012,7 @@ export const BprEditorDrawer: React.FC<BprEditorDrawerProps> = ({
                     forms: defaultFormsFor(type),
                   }));
                 }}
-                className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"
+                className="field h-9 text-xs"
               >
                 {PRODUCT_TYPES.map((t) => (
                   <option key={t.id} value={t.id}>

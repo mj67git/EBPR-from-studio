@@ -236,7 +236,7 @@ export function ComplaintDialog({
 
   // Direct <fieldset> children with <legend> inside bodyRef keep FormSectionNav working natively
   const section = 'min-w-0 space-y-3 border-t border-slate-100 pt-4 first-of-type:border-t-0 first-of-type:pt-0 rounded-md';
-  const legendCls = 'text-[13px] font-bold text-slate-900 mb-2';
+  const legendCls = 'text-xs font-bold text-slate-900 mb-2';
   const bodyRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -392,13 +392,13 @@ export function ComplaintDialog({
                       جست‌وجوی بچ‌رکورد
                     </FieldLabel>
                     <span className="relative block">
-                      <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                      <Search className="w-4 h-4 text-slate-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                       <input
                         {...fe.control('product')}
                         value={batchQuery}
                         onChange={(e) => setBatchQuery(e.target.value)}
                         placeholder="شمارهٔ بچ، نام یا کد محصول"
-                        className="field pr-9"
+                        className="field ps-9"
                         autoComplete="off"
                       />
                     </span>
@@ -407,7 +407,7 @@ export function ComplaintDialog({
                     <ul className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100" aria-label="بچ‌رکوردهای یافت‌شده">
                       {batchResults.map((b) => (
                         <li key={b.id}>
-                          <button type="button" onClick={() => pickBatch(b)} className="w-full text-right px-3 py-2 hover:bg-brand-50 focus-visible:bg-brand-50 cursor-pointer">
+                          <button type="button" onClick={() => pickBatch(b)} className="w-full text-start px-3 py-2 hover:bg-brand-50 focus-visible:bg-brand-50 cursor-pointer">
                             <span className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-mono-num font-bold" dir="ltr">
                                 {b.batchNo}
@@ -664,7 +664,7 @@ export function ComplaintDialog({
                 </>
               )}
               {auditHref && (
-                <a href={auditHref} className="touch-hit mr-2 font-semibold text-brand-800 underline underline-offset-2">
+                <a href={auditHref} className="touch-hit ms-2 font-semibold text-brand-800 underline underline-offset-2">
                   سابقهٔ ممیزی این رکورد
                 </a>
               )}
@@ -697,7 +697,7 @@ export function ComplaintDialog({
               title={dirty ? 'ابتدا تغییرات را ذخیره کنید.' : 'چاپ فرم شکایت مشتری با امضای کمیته روی کاغذ'}
               className="btn btn-secondary"
             >
-              <Printer className="w-4 h-4" />
+              <Printer className="w-4 h-4" aria-hidden="true" />
               چاپ فرم شکایت
             </button>
           )}
@@ -706,7 +706,7 @@ export function ComplaintDialog({
           </button>
           {!locked && (
             <button type="submit" disabled={busy} className="btn btn-primary">
-              {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+              {busy && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               {complaint ? 'ذخیره تغییرات' : 'ثبت شکایت'}
             </button>
           )}

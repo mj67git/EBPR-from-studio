@@ -24,7 +24,9 @@ import { Menu } from '../components/ui/Menu';
 import { DraftSaveStatus, MBR_STATUS_BADGE_CLASSES, MbrStatusRow } from '../components/MbrStatusRow';
 import { PRODUCTION_UNITS, PRODUCT_TYPES } from '../data/mockProducts';
 import { MBR_STATUS_LABELS_FA } from '../domain/mbr';
-import { QA_REVIEW_STATE_FA } from '../domain/qaReview';
+import { QA_REVIEW_STATE_FA, isQaReviewPending } from '../domain/qaReview';
+import { isReprocessPending } from '../domain/reprocess';
+import { awaitsPrint } from '../domain/issuance';
 import { ProductionUnitId } from '../types/bpr';
 import { toPersianDigits } from '../utils/pagination';
 import { scrollBehavior } from '../utils/motion';
@@ -35,6 +37,65 @@ import { ScaledPages } from '../components/ScaledPages';
 
 /** Printed forms are blank (digitalMode off): the renderer never edits data */
 const noopUpdate = () => undefined;
+
+/** Accessible chip-triggered popover with Escape and outside-click dismissal */
+function ChipPopover({
+  trigger,
+  title,
+  panelClassName,
+  fullWidthOnMobile = false,
+  children,
+}: {
+  trigger: React.ReactNode;
+  title?: string;
+  panelClassName: string;
+  fullWidthOnMobile?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className={`relative ${fullWidthOnMobile && open ? 'max-sm:basis-full' : ''}`}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        title={title}
+        onClick={() => setOpen((v) => !v)}
+        className="chip chip-neutral cursor-pointer"
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div role="dialog" aria-label={title} className={`mt-1 z-20 card ${panelClassName}`}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * The batch-record workspace: the products of the line with their batch tree, the open document's
@@ -187,30 +248,30 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
               <span className="truncate">
                 {activeLineInfo.nameFa}، {productListOpen ? 'بستن فهرست محصولات' : 'فهرست محصولات'}
               </span>
-              <ChevronDown className={`w-4 h-4 text-slate-500 mr-auto transition-transform ${productListOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <ChevronDown className={`w-4 h-4 text-slate-600 ms-auto transition-transform ${productListOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
           )}
           {/* Right Sidebar (in RTL): Products of Selected Production Line */}
           <aside
             aria-label="محصولات و بچ‌های خط"
-            className={`no-print relative w-full bg-white border-l border-slate-200 flex-col shrink-0 lg:sticky lg:top-16 lg:self-start lg:h-[calc(100dvh-4rem)] ${productsFolded ? 'lg:w-10' : 'lg:w-80 xl:w-88'} ${editorBeside ? 'hidden' : productListOpen || !selection ? 'flex' : 'hidden lg:flex'}`}
+            className={`no-print relative w-full bg-white border-s border-slate-200 flex-col shrink-0 lg:sticky lg:top-16 lg:self-start lg:h-[calc(100dvh-4rem)] ${productsFolded ? 'lg:w-10' : 'lg:w-80 xl:w-88'} ${editorBeside ? 'hidden' : productListOpen || !selection ? 'flex' : 'hidden lg:flex'}`}
           >
             <button type="button" onClick={toggleProducts} aria-expanded={!productsFolded}
               aria-controls="product-list" aria-label={toggleLabel} title={toggleLabel}
-              className="btn btn-ghost absolute top-3 left-0 z-10 hidden w-10 flex-col gap-0 px-0 lg:flex">
-              {productsFolded ? <><List className="size-4" /><ChevronLeft className="size-3" /></> : <ChevronRight className="size-4" />}
+              className="btn btn-ghost absolute top-3 end-0 z-10 hidden w-10 flex-col gap-0 px-0 lg:flex">
+              {productsFolded ? <><List className="size-4" aria-hidden="true" /><ChevronLeft className="size-3" aria-hidden="true" /></> : <ChevronRight className="size-4" aria-hidden="true" />}
             </button>
             <div id="product-list" className={`flex min-h-0 flex-col ${productsFolded ? 'lg:hidden' : ''}`}>
             {/* Production line, search and new product */}
             <div className="shrink-0 p-3 border-b border-slate-200 space-y-2.5">
-              <div className="flex items-center gap-2 lg:pl-7">
+              <div className="flex items-center gap-2 lg:pe-7">
                 <label className="relative flex-1">
                   <span className="sr-only">خط تولید</span>
-                  <Factory className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Factory className="w-4 h-4 text-slate-600 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                   <select
                     value={activeLineId}
                     onChange={(e) => handleEnterProductionLine(e.target.value as ProductionUnitId)}
-                    className="field pr-9 font-semibold cursor-pointer appearance-none"
+                    className="field ps-9 font-semibold cursor-pointer appearance-none"
                   >
                     {visibleUnits.map((unit) => (
                       <option key={unit.id} value={unit.id}>
@@ -218,7 +279,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-4 h-4 text-slate-600 absolute end-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 </label>
                 <button
                   type="button"
@@ -227,7 +288,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                   title="به‌روزرسانی اطلاعات از سرور"
                   aria-label="به‌روزرسانی"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -239,10 +300,10 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                   <button
                     type="button"
                     onClick={() => setCurrentView('IMPORT')}
-                    className="btn btn-sm btn-ghost text-brand-800 mr-auto"
+                    className="btn btn-sm btn-ghost text-brand-800 ms-auto"
                     title="ساخت پیش‌نویس MBR از فایل Word بچ‌رکورد"
                   >
-                    <FileUp className="w-4 h-4" />
+                    <FileUp className="w-4 h-4" aria-hidden="true" />
                     ورود از Word
                   </button>
                 )}
@@ -253,7 +314,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                     className="btn btn-sm btn-ghost text-brand-800"
                     title="افزودن محصول جدید به این خط تولید"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-4 h-4" aria-hidden="true" />
                     محصول جدید
                   </button>
                 )}
@@ -268,7 +329,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                     محصولی با این عبارت در بخش {activeLineInfo.nameFa} یافت نشد.
                   </p>
                   {otherLineMatches.length > 0 && (
-                    <div className="text-right space-y-1.5 pt-2">
+                    <div className="text-start space-y-1.5 pt-2">
                       <p className="text-xs font-semibold text-slate-700">در خطوط دیگر:</p>
                       <ul className="space-y-1">
                         {otherLineMatches.map((f) => (
@@ -276,7 +337,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                             <button
                               type="button"
                               onClick={() => handleEnterProductionLine(f.latest.unitId as ProductionUnitId, f)}
-                              className="w-full text-right rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 cursor-pointer"
+                              className="w-full text-start rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 cursor-pointer"
                             >
                               <span className="block font-semibold text-slate-800">{f.latest.nameFa}</span>
                               <span className="block text-xs text-slate-600">
@@ -302,14 +363,16 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                   const methods = methodsByProduct.get(family.productId) ?? [];
                   const packagingFamily = packagingByProduct.get(family.productId);
                   const typeInfo = PRODUCT_TYPES.find((t) => t.id === family.latest.productType);
-                  const shownMbr = family.effective ?? family.latest;
+                  const pendingCount = [...family.batches, ...(packagingFamily?.batches ?? [])].filter(
+                    (b) => isQaReviewPending(b) || isReprocessPending(b) || awaitsPrint(b, prints)
+                  ).length;
 
                   return (
                     <div
                       key={family.productId}
                       className={`px-3 py-2.5 lg:py-2 transition-colors ${
                         isFamilyActive
-                          ? 'bg-brand-50/60 border-r-[3px] border-brand-800'
+                          ? 'bg-brand-50/70 ring-1 ring-inset ring-brand-200/80'
                           : 'bg-white hover:bg-slate-50'
                       }`}
                     >
@@ -323,9 +386,9 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                             setOpenProducts(new Set([family.productId]));
                           }}
                           aria-current={isFamilyActive ? 'true' : undefined}
-                          className="flex-1 min-w-0 text-right cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                          className="flex-1 min-w-0 text-start cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                         >
-                          <span className={`block text-sm lg:text-[13px] font-semibold ${isFamilyActive ? 'text-brand-900' : 'text-slate-900'}`}>
+                          <span className={`block text-sm font-semibold ${isFamilyActive ? 'text-brand-900' : 'text-slate-900'}`}>
                             {family.latest.nameFa}
                           </span>
                           <span className="flex flex-wrap items-center justify-end gap-1.5 text-xs text-slate-600 mt-0.5" dir="ltr">
@@ -351,6 +414,11 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                             </span>
                             {!family.effective && <span className="font-bold text-amber-800">بدون نسخه لازم‌الاجرا</span>}
                           </span>
+                          {!isOpen && pendingCount > 0 && (
+                            <span className="chip chip-warning mt-1.5 w-fit">
+                              {toPersianDigits(pendingCount)} منتظر اقدام
+                            </span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -412,7 +480,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                                       : 'برای صدور بچ ابتدا یک نسخه MBR باید تأیید شود'
                                   }
                                 >
-                                  {family.latest.blendOfProductId ? <Blend className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                                  {family.latest.blendOfProductId ? <Blend className="w-3.5 h-3.5" aria-hidden="true" /> : <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
                                   {family.latest.blendOfProductId ? 'صدور بچ مخلوطی' : 'صدور بچ ری‌پروسس'}
                                 </button>
                               ) : (
@@ -429,7 +497,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                                     : 'برای صدور بچ ابتدا یک نسخه MBR باید تأیید شود'
                                 }
                               >
-                                <CopyPlus className="w-3.5 h-3.5" />
+                                <CopyPlus className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>صدور بچ جدید</span>
                               </button>
                               )}
@@ -464,7 +532,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
 
                           {/* Pellet packaging record of this production record: its batches are in the tree above */}
                           {packagingFamily && (
-                            <div className="space-y-1">
+                            <div className="pt-2 border-t border-slate-100 space-y-1">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-600">بچ‌رکورد بسته‌بندی</span>
                                 <button
@@ -478,13 +546,13 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                                       : 'برای صدور بچ ابتدا یک نسخه MBR بسته‌بندی باید تأیید شود'
                                   }
                                 >
-                                  <Package className="w-3.5 h-3.5" />
+                                  <Package className="w-3.5 h-3.5" aria-hidden="true" />
                                   صدور بچ بسته‌بندی
                                 </button>
                               </div>
                               <div className="flex flex-wrap items-center gap-1">
                                 <span className="chip chip-neutral font-mono-num" title={packagingFamily.latest.nameFa} dir="ltr">
-                                  <Package className="w-3 h-3" />
+                                  <Package className="w-3 h-3" aria-hidden="true" />
                                   {packagingFamily.latest.code}
                                 </span>
                                 {packagingFamily.versions.map((v) => (
@@ -509,7 +577,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
 
                           {/* Reprocess / blending methods of this product */}
                           {methods.length > 0 && (
-                            <div className="space-y-1">
+                            <div className="pt-2 border-t border-slate-100 space-y-1">
                               <span className="block text-xs font-semibold text-slate-600">روش‌های ری‌پروسس / مخلوطی</span>
                               {methods.map((m) => {
                                 const isBlend = !!m.latest.blendOfProductId;
@@ -520,7 +588,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                                       title={m.latest.nameFa}
                                       dir="ltr"
                                     >
-                                      {isBlend ? <Blend className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
+                                      {isBlend ? <Blend className="w-3 h-3" aria-hidden="true" /> : <RotateCcw className="w-3 h-3" aria-hidden="true" />}
                                       {m.latest.code}
                                     </span>
                                     {m.versions.map((v) => (
@@ -574,7 +642,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                           <button
                             type="button"
                             onClick={() => selectFamily(family)}
-                            className="card w-full p-4 text-right cursor-pointer hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-600"
+                            className="card w-full p-4 text-start cursor-pointer hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-600"
                           >
                             <span className="block text-sm font-semibold text-slate-900">{family.latest.nameFa}</span>
                             <span className="mt-0.5 flex flex-wrap items-center justify-end gap-1.5 text-xs text-slate-600" dir="ltr">
@@ -645,7 +713,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                       const last = selection?.kind === 'MBR' && i === all.length - 1;
                       return (
                         <li key={i} className="flex items-center gap-1">
-                          {i > 0 && <ChevronLeft className="w-3 h-3 text-slate-500" aria-hidden="true" />}
+                          {i > 0 && <ChevronLeft className="w-3 h-3 text-slate-600" aria-hidden="true" />}
                           {last || !c.onClick ? (
                             <span className={`${last ? 'font-semibold text-slate-800' : ''} ${c.ltr ? 'font-mono-num' : ''}`} dir={c.ltr ? 'ltr' : undefined} aria-current={last ? 'page' : undefined}>
                               {c.label}
@@ -689,7 +757,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                       onClick={() => setIsEditorOpen((prev) => !prev)}
                       className={`btn ${isEditorOpen ? 'btn-primary' : 'btn-secondary'}`}
                     >
-                      <SlidersHorizontal className="w-4 h-4" />
+                      <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
                       {isEditorOpen ? 'بستن ویرایشگر' : 'ویرایش پیش‌نویس'}
                     </button>
                   )}
@@ -701,7 +769,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                       className="btn btn-secondary"
                       title="PDF نمونهٔ MBR با واترمارک SPECIMEN در تب جدید باز می‌شود؛ از همان‌جا چاپ یا ذخیره کنید"
                     >
-                      {isGeneratingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                      {isGeneratingPdf ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Printer className="w-4 h-4" aria-hidden="true" />}
                       چاپ نمونه
                     </button>
                   )}
@@ -720,9 +788,9 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                       className="btn btn-primary"
                     >
                       {primaryAction.busy ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                       ) : (
-                        <primaryAction.icon className="w-4 h-4" />
+                        <primaryAction.icon className="w-4 h-4" aria-hidden="true" />
                       )}
                       {primaryAction.label}
                     </button>
@@ -731,7 +799,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                     wrapperClassName="max-sm:ms-auto"
                     triggerLabel="اقدامات بیشتر"
                     triggerClassName="btn btn-ghost"
-                    trigger={<><MoreHorizontal className="w-4 h-4" />اقدامات بیشتر</>}
+                    trigger={<><MoreHorizontal className="w-4 h-4" aria-hidden="true" />اقدامات بیشتر</>}
                     groups={documentMenuGroups}
                   />
                 </div>
@@ -754,12 +822,14 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                 ).map(([label, value, ltr]) => (
                   <div key={label} className="min-w-0 space-y-0.5">
                     <dt className="text-xs text-slate-600">{label}</dt>
-                    <dd className="font-normal text-slate-900 flex items-center gap-1" dir={ltr ? 'ltr' : undefined}>
+                    <dd className="font-semibold text-slate-900 flex items-center gap-1" dir={ltr ? 'ltr' : undefined}>
                       {value || '—'}
                       {label === 'صفحات' && fitStatus.state === 'FITTED' && !documentLoading && (
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-label="صفحه‌بندی با اندازه‌گیری واقعی؛ بدون سرریز محتوا" />
                       )}
-                      {label === 'صفحات' && fitStatus.state === 'MEASURING' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      {label === 'صفحات' && fitStatus.state === 'MEASURING' && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-label="در حال اندازه‌گیری صفحه‌بندی" />
+                      )}
                     </dd>
                   </div>
                 ))}
@@ -786,7 +856,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
 
               {fitStatus.state === 'UNFITTABLE' && (
                 <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 rounded-lg px-3 py-2 text-xs font-semibold">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   محتوای صفحه {toPersianDigits(fitStatus.pageNumbers.join('، '))} در کادر A4 جا نمی‌شود و چاپ مسدود
                   است. متن ردیف یا عنوان را کوتاه کنید.
                 </div>
@@ -823,64 +893,76 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                     </span>
                   )}
                   {activeBatch.mixedLots && activeBatch.mixedLots.length > 0 && (
-                    <details className="relative">
-                      <summary className="chip chip-neutral cursor-pointer list-none" title="لات‌های مخلوط‌شده در این بچ بسته‌بندی">
-                        <Package className="w-3.5 h-3.5" />
-                        {toPersianDigits(activeBatch.mixedLots.length)} لات مخلوط، <span className="font-mono-num font-bold">{activeBatch.batchSize}</span>
-                        <ChevronDown className="w-3 h-3" />
-                      </summary>
-                      <div className="absolute right-0 top-full mt-1 z-20 card shadow-lg p-2 min-w-56">
-                        <table className="w-full text-xs">
-                          <tbody>
-                            {activeBatch.mixedLots.map((l) => (
-                              <tr key={l.batchNo}>
-                                <td className="py-0.5 pl-4 font-mono-num" dir="ltr">
-                                  {l.batchNo}
-                                </td>
-                                <td className="py-0.5 font-mono-num text-left" dir="ltr">
-                                  {l.weight} kg
-                                </td>
-                              </tr>
-                            ))}
-                            <tr className="border-t border-slate-200 font-bold">
-                              <td className="pt-1 pl-4">جمع</td>
-                              <td className="pt-1 font-mono-num text-left" dir="ltr">
-                                {activeBatch.batchSize}
+                    <ChipPopover
+                      title="لات‌های مخلوط‌شده در این بچ بسته‌بندی"
+                      panelClassName="absolute start-0 top-full shadow-lg p-2 min-w-56"
+                      trigger={
+                        <>
+                          <Package className="w-3.5 h-3.5" aria-hidden="true" />
+                          {toPersianDigits(activeBatch.mixedLots.length)} لات مخلوط، <span className="font-mono-num font-bold">{activeBatch.batchSize}</span>
+                          <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                        </>
+                      }
+                    >
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-600">
+                            <th scope="col" className="pb-1 pe-4 text-start font-semibold">شماره بچ / لات</th>
+                            <th scope="col" className="pb-1 text-end font-semibold">وزن</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {activeBatch.mixedLots.map((l) => (
+                            <tr key={l.batchNo}>
+                              <td className="py-0.5 pe-4 font-mono-num" dir="ltr">
+                                {l.batchNo}
+                              </td>
+                              <td className="py-0.5 font-mono-num text-end" dir="ltr">
+                                {l.weight} kg
                               </td>
                             </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </details>
+                          ))}
+                          <tr className="border-t border-slate-200 font-bold">
+                            <td className="pt-1 pe-4">جمع</td>
+                            <td className="pt-1 font-mono-num text-end" dir="ltr">
+                              {activeBatch.batchSize}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </ChipPopover>
                   )}
                   {activeBatch.isBlendBatch && (
-                    <details className="relative">
-                      <summary className="chip chip-neutral cursor-pointer list-none">
-                        <Blend className="w-3.5 h-3.5" />
-                        بچ مخلوطی
-                        {activeBatch.blendSourceBatchNos?.length ? ` از ${toPersianDigits(activeBatch.blendSourceBatchNos.length)} بچ` : ''}
-                        <ChevronDown className="w-3 h-3" />
-                      </summary>
-                      <div className="absolute right-0 top-full mt-1 z-20 card shadow-lg p-2.5 w-72 space-y-1.5 text-slate-700">
-                        {activeBatch.blendSourceBatchNos?.length ? (
-                          <div dir="ltr" className="font-mono-num font-bold text-right">
-                            {activeBatch.blendSourceBatchNos.join(' · ')}
-                          </div>
-                        ) : null}
-                        <p>برگه بچ شیت خالی چاپ می‌شود؛ فرم تولید (فهرست بچ‌ها) پیوست بچ‌رکورد چاپی است.</p>
-                      </div>
-                    </details>
+                    <ChipPopover
+                      title="جزئیات بچ مخلوطی"
+                      panelClassName="absolute start-0 top-full shadow-lg p-2.5 w-72 space-y-1.5 text-slate-700"
+                      trigger={
+                        <>
+                          <Blend className="w-3.5 h-3.5" aria-hidden="true" />
+                          بچ مخلوطی
+                          {activeBatch.blendSourceBatchNos?.length ? ` از ${toPersianDigits(activeBatch.blendSourceBatchNos.length)} بچ` : ''}
+                          <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                        </>
+                      }
+                    >
+                      {activeBatch.blendSourceBatchNos?.length ? (
+                        <div dir="ltr" className="font-mono-num font-bold text-start">
+                          {activeBatch.blendSourceBatchNos.join(' · ')}
+                        </div>
+                      ) : null}
+                      <p>برگه بچ شیت خالی چاپ می‌شود؛ فرم تولید (فهرست بچ‌ها) پیوست بچ‌رکورد چاپی است.</p>
+                    </ChipPopover>
                   )}
                   {/* Recorded at the hand-over of the paper record (TEM-QA-SOP-022) */}
                   {activeBatch.returnCheck && (
                     <span className="chip chip-success" title={`ثبت: ${activeBatch.returnCheck.byName}`}>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       تطبیق چشمی، {activeBatch.returnCheck.returnDateFa}
                     </span>
                   )}
                   {activeBatch.hasDeviation && (
                     <span className="chip chip-warning" title={activeBatch.deviationDescription}>
-                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                       انحراف
                       {activeBatch.deviationFormNo && (
                         <span className="font-mono-num" dir="ltr">
@@ -904,7 +986,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                           : 'تا تصمیم مدیر تضمین کیفیت یا معاونت کیفیت، بچ بایگانی نمی‌شود'
                       }
                     >
-                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                       {QA_REVIEW_STATE_FA[activeBatch.qaReview.status]}
                       {activeBatch.qaReview.reprocessBatchNo && (
                         <span className="font-mono-num" dir="ltr">
@@ -923,21 +1005,25 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                         window.scrollTo({ top: 0 });
                       }}
                     >
-                      <MessageSquareWarning className="w-3.5 h-3.5" />
+                      <MessageSquareWarning className="w-3.5 h-3.5" aria-hidden="true" />
                       شکایت ({toPersianDigits(activeComplaints.length)})
                     </button>
                   )}
                   {/* The batch from issue to destruction, from its own dates (domain/recordTimeline); on a phone it opens in the row, full width */}
-                  <details className="relative max-sm:open:basis-full">
-                    <summary className="chip chip-neutral cursor-pointer list-none" title="مراحل این بچ از صدور تا امحا">
-                      <History className="w-3.5 h-3.5" aria-hidden="true" />
-                      سوابق بچ
-                      <ChevronDown className="w-3 h-3" aria-hidden="true" />
-                    </summary>
-                    <div className="sm:absolute right-0 top-full mt-1 z-20 card sm:shadow-lg p-3 sm:w-80 max-h-[60vh] overflow-y-auto text-sm">
-                      <Timeline events={batchTimeline(activeBatch, issuance.loaded ? issuance.copies : [], Math.floor(Date.now() / 86_400_000))} />
-                    </div>
-                  </details>
+                  <ChipPopover
+                    fullWidthOnMobile
+                    title="مراحل این بچ از صدور تا امحا"
+                    panelClassName="sm:absolute start-0 top-full sm:shadow-lg p-3 sm:w-80 max-h-[60vh] overflow-y-auto text-sm"
+                    trigger={
+                      <>
+                        <History className="w-3.5 h-3.5" aria-hidden="true" />
+                        سوابق بچ
+                        <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                      </>
+                    }
+                  >
+                    <Timeline events={batchTimeline(activeBatch, issuance.loaded ? issuance.copies : [], Math.floor(Date.now() / 86_400_000))} />
+                  </ChipPopover>
                   {can('audit.view') && (
                     <a href={routeHash({ view: 'AUDIT', params: { record: activeBatch.batchNo } })} className="chip chip-neutral hover:bg-slate-200" title="همهٔ رویدادهای ثبت‌شده برای این بچ">
                       <ScrollText className="w-3.5 h-3.5" aria-hidden="true" />
@@ -955,7 +1041,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                           : 'بچ‌رکورد بایگانی‌شده تا یک سال پس از انقضای محصول نگهداری می‌شود (TEM-QA-SOP-022)'
                       }
                     >
-                      <CalendarClock className="w-3.5 h-3.5" />
+                      <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
                       {activeBatch.destruction
                         ? `امحاشده، ${activeBatch.destruction.dateFa}`
                         : activeBatch.expiryDateFa
@@ -1011,7 +1097,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
 
             {/* On a wide screen the draft editor sits beside the printed page, which shows each change as it is made */}
             {compactEditing && (
-              <div className="no-print sticky top-28 z-20 flex items-center gap-2 border-y border-slate-200 bg-white px-4 py-2" role="group" aria-label="نمای پیش‌نویس">
+              <div className="no-print sticky top-16 z-[21] flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2" role="group" aria-label="نمای پیش‌نویس">
                 <button type="button" className={`btn flex-1 ${compactPane === 'editor' ? 'btn-primary' : 'btn-secondary'}`}
                   aria-controls="draft-editor" aria-pressed={compactPane === 'editor'} onClick={() => setCompactPane('editor')}>
                   ویرایش
@@ -1085,8 +1171,8 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                 )}
                 <div ref={previewBoxRef} aria-hidden="true" className="h-0" />
                 {documentLoading && (
-                  <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-600">
-                    <Loader2 className="w-5 h-5 animate-spin text-brand-800" />
+                  <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-24 text-sm text-slate-600">
+                    <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none text-brand-800" aria-hidden="true" />
                     {activeBatch ? `در حال بارگذاری بچ ${activeBatch.batchNo}…` : `در حال بارگذاری MBR ${activeMbr?.code ?? ''} v${activeMbr?.version ?? ''}…`}
                   </div>
                 )}
@@ -1096,6 +1182,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                   zoom={effectiveZoom}
                   hidden={documentLoading}
                   onClick={isDraftSelected && !documentLoading ? (e) => {
+                    if (!editorBeside && typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) return;
                     const target = e.target as HTMLElement;
                     if (!target.closest('.a4-page') || target.closest('a, button')) return;
                     setCompactPane('editor');

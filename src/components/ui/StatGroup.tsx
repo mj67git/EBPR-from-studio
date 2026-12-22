@@ -43,7 +43,7 @@ export function StatGroup({
     const body = (
       <>
         <span className="block ui-caption text-slate-600">{item.label}</span>
-        <span className={`block font-semibold font-mono-num text-slate-900 leading-tight ${big ? 'text-2xl mt-0.5' : 'text-xl'}`}>{item.value}</span>
+        <span className={`block font-semibold font-mono-num leading-tight ${big ? 'text-2xl mt-0.5' : 'text-xl'} ${item.value === '۰' || item.value === 0 ? 'text-slate-500' : 'text-slate-900'}`}>{item.value}</span>
         {item.note && (
           <span className={`mt-0.5 flex items-start gap-1 text-xs leading-5 ${item.tone ? NOTE_TONE[item.tone] : 'text-slate-600'}`}>
             {(item.tone === 'warning' || item.tone === 'danger') && <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />}
@@ -52,7 +52,7 @@ export function StatGroup({
         )}
       </>
     );
-    const box = 'block min-w-0 rounded-lg p-2 -m-0.5 text-right';
+    const box = 'block min-w-0 rounded-lg p-2 -m-0.5 text-start';
     const interactive = 'cursor-pointer transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600';
     if (item.href) {
       return (
@@ -87,7 +87,7 @@ export function StatGroup({
     <section className={`rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-[0_1px_2px_rgb(15_23_42/0.04)] ${className}`} aria-label={title}>
       <h2 className="flex items-center justify-between gap-2 px-1.5 text-xs font-bold text-slate-700">
         <span>{title}</span>
-        {Icon && <Icon className="w-4 h-4 shrink-0 text-slate-500" />}
+        {Icon && <Icon className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />}
       </h2>
       {lead && first ? (
         <div className="mt-1.5 space-y-1">

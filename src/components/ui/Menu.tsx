@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 export interface MenuEntry {
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
   onSelect: () => void;
   active?: boolean;
   danger?: boolean;
@@ -114,12 +114,12 @@ export function Menu({
       {open && (
         <motion.div
           role="menu"
-          className={`glass ${
+          className={`glass glass-menu ${
+            /* align is an explicit physical edge prop ('left' | 'right') matched by transformOrigin */
             floating ? 'fixed max-h-[70vh] overflow-y-auto' : `absolute ${align === 'left' ? 'left-0' : 'right-0'} ${placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-1'}`
           } ${width} rounded-xl shadow-xl py-1.5 z-40`}
           style={{
             transformOrigin: `${placement === 'above' ? 'bottom' : 'top'} ${align}`,
-            backgroundColor: 'rgb(255 255 255 / 0.92)',
             ...(floating && at ? at : {}),
           }}
           initial={{ opacity: 0, scale: 0.95, y: placement === 'above' ? 4 : -4 }}
@@ -141,7 +141,7 @@ export function Menu({
                     setOpen(false);
                     onSelect();
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-right cursor-pointer transition-colors disabled:cursor-not-allowed ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-start cursor-pointer transition-colors disabled:cursor-not-allowed ${
                     disabled && hint
                       ? 'text-slate-500'
                       : disabled
@@ -153,7 +153,7 @@ export function Menu({
                             : 'text-slate-700 hover:bg-slate-900/[0.04]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                   {/* A disabled item says why, in words (a tooltip shows neither on phones nor reliably on a disabled button) */}
                   {disabled && hint ? (
                     <span className="min-w-0">

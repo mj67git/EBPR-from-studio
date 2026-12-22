@@ -10,7 +10,7 @@ export function Tabs<T extends string>({
 }: {
   value: T;
   onChange: (value: T) => void;
-  items: Array<{ id: T; label: string; icon?: React.ComponentType<{ className?: string }>; count?: number }>;
+  items: Array<{ id: T; label: string; icon?: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>; count?: number }>;
   /** Accessible name of the tab list */
   label: string;
 }) {
@@ -38,7 +38,7 @@ export function Tabs<T extends string>({
                 aria-hidden="true"
               />
             )}
-            {Icon && <Icon className="relative w-4 h-4" />}
+            {Icon && <Icon className="relative w-4 h-4" aria-hidden="true" />}
             <span className="relative">{text}</span>
             {count !== undefined && count > 0 && (
               <span className="relative min-w-5 h-5 px-1 inline-flex items-center justify-center rounded-full bg-brand-800 text-white text-xs font-bold">

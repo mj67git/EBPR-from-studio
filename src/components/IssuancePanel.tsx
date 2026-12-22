@@ -16,7 +16,7 @@ const STATUS_CLASSES: Record<IssuanceStatus, string> = {
   REJECTED: 'chip-neutral',
   PRINTING: 'chip-warning',
   FAILED: 'chip-danger',
-  ISSUED: 'chip-warning',
+  ISSUED: 'chip-info',
   VOIDED: 'chip-neutral line-through',
   RETURNED: 'chip-neutral',
 };
@@ -51,7 +51,10 @@ export const IssuancePanel: React.FC<{
   if (copies.length === 0 && overview.reconciliations.length === 0 && !error) return null;
 
   const pending = copies.filter((c) => c.status === 'REQUESTED' || c.status === 'APPROVED').length;
-  const expanded = toggled ?? (!settled || pending > 0 || !!error);
+  const failed = copies.filter((c) => c.status === 'FAILED').length;
+  // Compact by default so the A4 preview stays in view; open automatically when a request, failure or error waits
+  const needsAttention = pending > 0 || failed > 0 || !!error;
+  const expanded = toggled ?? (!settled && needsAttention ? true : needsAttention);
   const setExpanded = (f: (v: boolean) => boolean) => setToggled(f(expanded));
 
   return (
@@ -60,14 +63,15 @@ export const IssuancePanel: React.FC<{
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full flex items-center gap-2 px-3.5 py-2.5 cursor-pointer"
+        className="w-full flex flex-wrap items-center gap-2 px-3.5 py-2.5 pointer-coarse:min-h-11 cursor-pointer"
         title="هر نسخه سریال و کد QR صفحه‌به‌صفحه دارد؛ چاپ مجدد فقط با تأیید مدیر QA"
       >
-        <ShieldCheck className="w-4 h-4 text-brand-800" />
+        <ShieldCheck className="w-4 h-4 text-brand-800 shrink-0" aria-hidden="true" />
         <span className="section-title">نسخه‌های چاپی کنترل‌شده</span>
         <span className="chip chip-neutral">{toPersianDigits(copies.length)}</span>
         {pending > 0 && <span className="chip chip-info">{toPersianDigits(pending)} درخواست باز</span>}
-        <ChevronDown className={`w-4 h-4 text-slate-500 mr-auto transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        {failed > 0 && <span className="chip chip-danger">{toPersianDigits(failed)} ناموفق</span>}
+        <ChevronDown className={`w-4 h-4 text-slate-600 ms-auto transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {expanded && (
@@ -76,21 +80,21 @@ export const IssuancePanel: React.FC<{
 
           {copies.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-right">
-                <thead className="text-slate-600 border-b border-slate-200">
+              <table className="table-ui text-xs">
+                <thead>
                   <tr>
-                    <th className="p-2 font-medium">سریال</th>
-                    <th className="p-2 font-medium">نوع</th>
-                    <th className="p-2 font-medium">وضعیت</th>
-                    <th className="p-2 font-medium">درخواست / دلیل</th>
-                    <th className="p-2 font-medium">تأیید</th>
-                    <th className="p-2 font-medium">چاپ</th>
-                    <th className="p-2">
+                    <th scope="col">سریال</th>
+                    <th scope="col">نوع</th>
+                    <th scope="col">وضعیت</th>
+                    <th scope="col">درخواست / دلیل</th>
+                    <th scope="col">تأیید</th>
+                    <th scope="col">چاپ</th>
+                    <th scope="col">
                       <span className="sr-only">اقدام</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {copies.map((c) => (
                     <tr key={c.id} className="align-top">
                       <td className="p-2 font-mono-num font-bold" dir="ltr">
@@ -126,7 +130,7 @@ export const IssuancePanel: React.FC<{
                           {c.status === 'REQUESTED' && can('issuance.approve') && !c.requestedByMe && (
                             <>
                               <button type="button" onClick={() => setApproving(c)} className="btn btn-sm btn-primary">
-                                <CheckCircle2 className="w-3.5 h-3.5" /> تأیید
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> تأیید
                               </button>
                               <button
                                 type="button"
@@ -134,7 +138,7 @@ export const IssuancePanel: React.FC<{
                                 onClick={() => setRejecting(c)}
                                 className="btn btn-sm btn-secondary"
                               >
-                                <XCircle className="w-3.5 h-3.5" /> رد
+                                <XCircle className="w-3.5 h-3.5" aria-hidden="true" /> رد
                               </button>
                             </>
                           )}
@@ -150,9 +154,9 @@ export const IssuancePanel: React.FC<{
                                 className="btn btn-sm btn-secondary"
                               >
                                 {busy === 'print' ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                                 ) : (
-                                  <Printer className="w-3.5 h-3.5" />
+                                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                                 )}
                                 {c.status === 'FAILED' ? 'چاپ دوباره' : 'چاپ'}
                               </button>
@@ -193,7 +197,7 @@ export const IssuancePanel: React.FC<{
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-brand-800 underline w-fit"
                 >
-                  <FileText className="w-3.5 h-3.5" />
+                  <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   {d.fileName} ({toPersianDigits((d.sizeBytes / 1024 / 1024).toFixed(1))} MB) — {d.uploadedBy}،{' '}
                   {fmt(d.uploadedAt)}
                 </a>
@@ -282,7 +286,7 @@ export function ReprintRequestDialog({ issuance, onClose }: { issuance: BatchIss
             انصراف
           </button>
           <button type="submit" disabled={!reason.trim() || pagesInvalid || busy} className="btn btn-primary">
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+            {busy && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
             ثبت درخواست
           </button>
         </div>

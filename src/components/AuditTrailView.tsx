@@ -64,24 +64,26 @@ function EntryDetails({ details, entityType }: { details: unknown; entityType: s
   const { changes, ...rest } = details as { changes?: FieldChange[] | RoleChange[] } & Record<string, unknown>;
   if (isRoleChanges(changes)) {
     return (
-      <table className="w-full text-xs border border-slate-200">
-        <thead className="bg-slate-50">
-          <tr>
-            <th className="p-1 text-right">نقش</th>
-            <th className="p-1 text-right">دسترسی داده‌شده</th>
-            <th className="p-1 text-right">دسترسی گرفته‌شده</th>
-          </tr>
-        </thead>
-        <tbody>
-          {changes.map((c) => (
-            <tr key={c.role} className="border-t border-slate-100 align-top">
-              <td className="p-1 font-semibold">{ROLE_LABELS_FA[c.role] ?? c.role}</td>
-              <td className="p-1 text-emerald-800">{c.granted.map((p) => PERMISSION_LABELS_FA[p] ?? p).join('، ')}</td>
-              <td className="p-1 text-red-800">{c.revoked.map((p) => PERMISSION_LABELS_FA[p] ?? p).join('، ')}</td>
+      <div className="rounded-lg border border-slate-200 overflow-hidden bg-white">
+        <table className="table-ui text-xs">
+          <thead>
+            <tr>
+              <th scope="col" className="text-start">نقش</th>
+              <th scope="col" className="text-start">دسترسی داده‌شده</th>
+              <th scope="col" className="text-start">دسترسی گرفته‌شده</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {changes.map((c) => (
+              <tr key={c.role} className="align-top">
+                <td className="font-semibold">{ROLE_LABELS_FA[c.role] ?? c.role}</td>
+                <td className="text-emerald-800">{c.granted.map((p) => PERMISSION_LABELS_FA[p] ?? p).join('، ')}</td>
+                <td className="text-red-800">{c.revoked.map((p) => PERMISSION_LABELS_FA[p] ?? p).join('، ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
   }
   return (
@@ -120,28 +122,30 @@ function EntryDetails({ details, entityType }: { details: unknown; entityType: s
         </dl>
       )}
       {changes && changes.length > 0 && (
-        <table className="w-full text-xs border border-slate-200">
-          <thead className="bg-slate-50">
-            <tr>
-              <th className="p-1 text-right">فیلد</th>
-              <th className="p-1 text-right">مقدار قبلی</th>
-              <th className="p-1 text-right">مقدار جدید</th>
-            </tr>
-          </thead>
-          <tbody>
-            {changes.map((c, i) => (
-              <tr key={i} className="border-t border-slate-100 align-top">
-                {/* The field by its Persian name; the recorded path in the hint */}
-                <td className="p-1 break-all" title={c.path}>
-                  {auditFieldFa(entityType, c.path)}
-                  {c.kind ? ` (${c.kind === 'added' ? 'اضافه' : c.kind === 'removed' ? 'حذف' : 'جابه‌جایی'})` : ''}
-                </td>
-                <td className="p-1 text-red-800 break-all">{c.kind === 'reordered' ? '' : valueFa(c.path, c.before)}</td>
-                <td className="p-1 text-emerald-800 break-all">{c.kind === 'reordered' ? '' : valueFa(c.path, c.after)}</td>
+        <div className="rounded-lg border border-slate-200 overflow-hidden bg-white">
+          <table className="table-ui text-xs">
+            <thead>
+              <tr>
+                <th scope="col" className="text-start">فیلد</th>
+                <th scope="col" className="text-start">مقدار قبلی</th>
+                <th scope="col" className="text-start">مقدار جدید</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {changes.map((c, i) => (
+                <tr key={i} className="align-top">
+                  {/* The field by its Persian name; the recorded path in the hint */}
+                  <td className="break-all" title={c.path}>
+                    {auditFieldFa(entityType, c.path)}
+                    {c.kind ? ` (${c.kind === 'added' ? 'اضافه' : c.kind === 'removed' ? 'حذف' : 'جابه‌جایی'})` : ''}
+                  </td>
+                  <td className="text-red-800 break-all">{c.kind === 'reordered' ? '' : valueFa(c.path, c.before)}</td>
+                  <td className="text-emerald-800 break-all">{c.kind === 'reordered' ? '' : valueFa(c.path, c.after)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -389,7 +393,7 @@ export const AuditTrailView: React.FC<{
             )}
             {integrity && !integrity.ok && integrity.brokenAtId && (
               <button type="button" onClick={() => void showEntry(integrity.brokenAtId!)} className="btn btn-secondary text-red-800">
-                <ShieldAlert className="w-4 h-4" />
+                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                 نمایش رکورد
               </button>
             )}
@@ -400,11 +404,11 @@ export const AuditTrailView: React.FC<{
               className="btn btn-secondary"
               title="فایل اکسل همهٔ رکوردهایی که فیلترها انتخاب می‌کنند، با جزئیات تغییرات"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+              <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
               خروجی اکسل
             </button>
             <button type="button" onClick={() => void verify()} disabled={verifying} aria-busy={verifying} className="btn btn-secondary">
-              {verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+              {verifying ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ShieldCheck className="w-4 h-4" aria-hidden="true" />}
               {verifying ? 'در حال بررسی…' : 'بررسی صحت زنجیرهٔ سابقه'}
             </button>
           </>
@@ -422,10 +426,10 @@ export const AuditTrailView: React.FC<{
         className="md:hidden btn btn-secondary w-full justify-between"
       >
         <span className="inline-flex items-center gap-1.5">
-          <Filter className="w-4 h-4" />
+          <Filter className="w-4 h-4" aria-hidden="true" />
           فیلترها{activeFilters ? ` (${toPersianDigits(activeFilters)})` : ''}
         </span>
-        <ChevronDown className={`w-4 h-4 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       <form
         id="audit-filters"
@@ -553,11 +557,11 @@ export const AuditTrailView: React.FC<{
             <thead>
               <tr>
                 <SortTh label="زمان" sortKey="at" sort={sort} onSort={onSort} />
-                <th>کاربر</th>
-                <th>عملیات</th>
-                <th>رکورد</th>
-                <th>دلیل / معنا</th>
-                <th className="w-24">
+                <th scope="col">کاربر</th>
+                <th scope="col">عملیات</th>
+                <th scope="col">رکورد</th>
+                <th scope="col">دلیل / معنا</th>
+                <th scope="col" className="w-24">
                   <span className="sr-only">جزئیات</span>
                 </th>
               </tr>
@@ -589,7 +593,7 @@ export const AuditTrailView: React.FC<{
                         </span>
                       </td>
                       <td>{e.reason}</td>
-                      <td className="text-left">
+                      <td className="text-end">
                         {detail && (
                           <button
                             type="button"
@@ -602,7 +606,7 @@ export const AuditTrailView: React.FC<{
                             className="btn btn-sm btn-ghost text-brand-800"
                           >
                             جزئیات
-                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded === e.id ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded === e.id ? 'rotate-180' : ''}`} aria-hidden="true" />
                           </button>
                         )}
                       </td>

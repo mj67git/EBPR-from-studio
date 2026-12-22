@@ -171,6 +171,8 @@ export function ImportWordView({
   /** File whose pages are being edited, and the editor target asked for (an issue clicked) */
   const [editing, setEditing] = useState<{ key: string; request?: EditorTarget & { seq: number } } | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [readProgress, setReadProgress] = useState<{ done: number; total: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selected = files.find((f) => f.key === selectedKey) ?? files[0];
 
@@ -216,22 +218,23 @@ export function ImportWordView({
     let base: MasterBatchRecord | undefined;
     try {
       base = await fullBaseOf(form);
-    } catch {
-      return; // the page-level banner says why; the form stays as it was
+    } catch (err) {
+      update(key, { error: err instanceof Error ? err.message : 'بارگذاری نسخهٔ پایهٔ محصول ممکن نشد.' });
+      return;
     }
     setFiles((prev) =>
       prev.map((f) => {
-        if (f.key !== key || !f.result || !f.form || !f.recipe) return f.key === key ? { ...f, form } : f;
+        if (f.key !== key || !f.result || !f.form || !f.recipe) return f.key === key ? { ...f, form, error: undefined } : f;
         const old = f.form;
         const shaped = old.target !== form.target || old.productId !== form.productId || old.pelletRole !== form.pelletRole || old.blendOfProductId !== form.blendOfProductId;
-        if (!shaped) return { ...f, form };
+        if (!shaped) return { ...f, form, error: undefined };
         if (f.baseRecipe && importEditCount(f.baseRecipe, f.recipe) === 0) {
           const recipe = initialImportRecipe(f.result, form, base);
-          return { ...f, form, recipe, baseRecipe: recipe };
+          return { ...f, form, recipe, baseRecipe: recipe, error: undefined };
         }
-        if (old.pelletRole === form.pelletRole) return { ...f, form };
+        if (old.pelletRole === form.pelletRole) return { ...f, form, error: undefined };
         const forms = form.pelletRole ? initialImportRecipe(f.result, form).forms : base?.forms;
-        return { ...f, form, recipe: { ...f.recipe, forms } };
+        return { ...f, form, recipe: { ...f.recipe, forms }, error: undefined };
       })
     );
   };
@@ -334,10 +337,12 @@ export function ImportWordView({
     const added = Array.from(list).map((file, i) => ({ file, key: `${Date.now()}-${i}-${file.name}` }));
     setFiles((prev) => [...prev, ...added.map(({ file, key }) => ({ key, name: file.name, status: 'reading' as const }))]);
     setSelectedKey((cur) => cur ?? added[0].key);
+    setReadProgress({ done: 0, total: added.length });
     // The parser is loaded only when this page is used
     const [{ readDocx }, { parseBprWord }] = await Promise.all([import('../import/docxReader'), import('../import/bprWordImport')]);
     // Fingerprints of the files already in the list, and of those read in this choice
     const seen = new Map(files.filter((f) => f.sha256).map((f) => [f.sha256!, f.name]));
+    let done = 0;
     for (const { file, key } of added) {
       try {
         if (!/\.docx$/i.test(file.name)) throw new Error('فقط فایل‌های .docx پشتیبانی می‌شوند. فایل .doc را در Word با Save As به .docx تبدیل کنید.');
@@ -357,6 +362,9 @@ export function ImportWordView({
         update(key, { status: 'ready', result, sha256, form, baseForm: form, recipe, baseRecipe: recipe, earlier });
       } catch (err) {
         update(key, { status: 'failed', error: err instanceof Error ? err.message : String(err) });
+      } finally {
+        done += 1;
+        setReadProgress(done < added.length ? { done, total: added.length } : null);
       }
     }
     if (inputRef.current) inputRef.current.value = '';
@@ -416,18 +424,19 @@ export function ImportWordView({
   };
 
   const editingFile = editing ? files.find((f) => f.key === editing.key) : undefined;
+  const editingActive = Boolean(editingFile);
+  const editingBase = editingFile?.form ? baseOf(editingFile.form) : undefined;
+  const editingBaseBaseline = editingFile?.baseForm ? baseOf(editingFile.baseForm) : undefined;
   const editingDocument = useMemo(
-    () => (editingFile?.form && editingFile.recipe ? buildMbrPreviewDocument(importPreviewMbr(editingFile.form, editingFile.recipe, baseOf(editingFile.form))) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editingFile?.form, editingFile?.recipe, products]
+    () => (editingFile?.form && editingFile.recipe ? buildMbrPreviewDocument(importPreviewMbr(editingFile.form, editingFile.recipe, editingBase)) : null),
+    [editingFile?.form, editingFile?.recipe, editingBase]
   );
   const editingBaseline = useMemo(
     () =>
       editingFile?.baseForm && editingFile.baseRecipe
-        ? buildMbrPreviewDocument(importPreviewMbr(editingFile.baseForm, editingFile.baseRecipe, baseOf(editingFile.baseForm)))
+        ? buildMbrPreviewDocument(importPreviewMbr(editingFile.baseForm, editingFile.baseRecipe, editingBaseBaseline))
         : undefined,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editingFile?.baseForm, editingFile?.baseRecipe, products]
+    [editingFile?.baseForm, editingFile?.baseRecipe, editingBaseBaseline]
   );
   // Defer expensive deep-diff and review scans so typing in ImportPageEditor stays instantaneous
   const deferredEditingFile = useDeferredValue(editingFile);
@@ -440,8 +449,22 @@ export function ImportWordView({
     [deferredEditingFile, changeRequests, initialLoadEnabled]
   );
   const deferredFiles = useDeferredValue(files);
-  const shownFiles = editingFile ? deferredFiles : files;
+  const shownFiles = editingActive ? deferredFiles : files;
   const shownSelected = shownFiles.find((f) => f.key === selectedKey) ?? shownFiles[0];
+  // The full-screen ImportPageEditor covers the file list; skip recomputing list summaries while it is open
+  const fileSummaries = useMemo(() => {
+    const map = new Map<string, { error: number; warning: number; edits: number }>();
+    if (editingActive) return map;
+    for (const f of shownFiles) {
+      const open = reviewOfFile(f, changeRequests, initialLoadEnabled)?.open;
+      map.set(f.key, {
+        error: open ? open.filter((i) => i.level === 'error').length : 0,
+        warning: open ? open.filter((i) => i.level === 'warning').length : 0,
+        edits: editsOf(f),
+      });
+    }
+    return map;
+  }, [editingActive, shownFiles, changeRequests, initialLoadEnabled]);
   const handleCloseEditor = useCallback(() => setEditing(null), []);
   const handleLoadExtraFormSources = useCallback(() => extraFormSources(mbrs, loadMbr), [mbrs, loadMbr]);
   const canSaveFile = (f: ImportFile) => !!f.form && canSaveForm(f.form, changeRequests, initialLoadEnabled);
@@ -453,8 +476,8 @@ export function ImportWordView({
         icon={FileUp}
         description="فایل Word در همین مرورگر خوانده می‌شود و خود فایل به سرور ارسال نمی‌شود. نتیجه به‌صورت پیش‌نویس MBR ذخیره می‌شود و پس از مقایسه با سند اصلی، مثل هر نسخه دیگری برای تأیید QA ارسال می‌شود."
         actions={
-          <button type="button" onClick={() => inputRef.current?.click()} className="btn btn-primary">
-            <Upload className="w-4 h-4" />
+          <button type="button" onClick={() => inputRef.current?.click()} className="btn btn-primary pointer-coarse:min-h-11">
+            <Upload className="w-4 h-4" aria-hidden="true" />
             انتخاب فایل‌های Word
           </button>
         }
@@ -468,18 +491,32 @@ export function ImportWordView({
         onChange={(e) => void addFiles(e.target.files)}
       />
 
+      {readProgress && readProgress.total > 1 && (
+        <div role="status" className="card px-3 py-2 flex items-center gap-2 text-xs font-semibold text-brand-900 bg-brand-50 border-brand-200">
+          <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none text-brand-800 shrink-0" aria-hidden="true" />
+          در حال خواندن فایل‌ها: {toPersianDigits(readProgress.done)} از {toPersianDigits(readProgress.total)}…
+        </div>
+      )}
+
       {files.length === 0 ? (
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
+          onDragEnter={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
+          }}
           onDrop={(e) => {
             e.preventDefault();
+            setIsDragging(false);
             void addFiles(e.dataTransfer.files);
           }}
-          className="card w-full p-10 flex flex-col items-center gap-2 text-center border-dashed border-2 hover:border-brand-200 cursor-pointer"
+          className={`card w-full p-10 flex flex-col items-center gap-2 text-center border-dashed border-2 transition-colors cursor-pointer ${
+            isDragging ? 'border-brand-600 bg-brand-50/70' : 'hover:border-brand-200'
+          }`}
         >
-          <FileUp className="w-8 h-8 text-slate-600" />
+          <FileUp className={`w-8 h-8 ${isDragging ? 'text-brand-800' : 'text-slate-600'}`} aria-hidden="true" />
           <span className="section-title">فایل‌های .docx بچ‌رکورد را اینجا رها کنید یا انتخاب کنید</span>
           <span className="muted">چند فایل را می‌توانید با هم انتخاب کنید.</span>
         </button>
@@ -487,16 +524,16 @@ export function ImportWordView({
         <div className="grid gap-4 lg:grid-cols-[18rem_1fr] items-start">
           <ul className="card divide-y divide-slate-100 overflow-hidden lg:sticky lg:top-20">
             {shownFiles.map((f) => {
-              const open = reviewOfFile(f, changeRequests, initialLoadEnabled)?.open;
-              const counts = open ? { error: open.filter((i) => i.level === 'error').length, warning: open.filter((i) => i.level === 'warning').length } : null;
-              const fileEdits = editsOf(f);
+              const summary = fileSummaries.get(f.key);
+              const counts = f.result ? { error: summary?.error ?? 0, warning: summary?.warning ?? 0 } : null;
+              const fileEdits = summary?.edits ?? 0;
               return (
                 <li key={f.key} className="relative">
                   <button
                     type="button"
                     onClick={() => setSelectedKey(f.key)}
                     aria-current={shownSelected?.key === f.key ? 'true' : undefined}
-                    className={`w-full text-right px-3 py-2.5 pl-10 space-y-1 cursor-pointer ${shownSelected?.key === f.key ? 'bg-brand-50' : 'hover:bg-slate-50'}`}
+                    className={`w-full text-start px-3 py-2.5 pe-11 pointer-coarse:min-h-11 space-y-1 cursor-pointer ${shownSelected?.key === f.key ? 'bg-brand-50' : 'hover:bg-slate-50'}`}
                   >
                     <div className="text-sm font-semibold text-slate-800 truncate" dir="ltr">
                       {f.name}
@@ -520,11 +557,11 @@ export function ImportWordView({
                     <button
                       type="button"
                       onClick={() => removeFile(f)}
-                      className="absolute left-1.5 top-2 btn btn-ghost btn-icon h-8 w-8"
+                      className="absolute end-1.5 top-2 btn btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                       aria-label={`حذف ${f.name} از فهرست`}
                       title="حذف از فهرست"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </li>
@@ -535,14 +572,23 @@ export function ImportWordView({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
+                onDragEnter={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
+                }}
                 onDrop={(e) => {
                   e.preventDefault();
+                  setIsDragging(false);
                   void addFiles(e.dataTransfer.files);
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-3 text-xs text-slate-600 border-2 border-dashed border-transparent hover:border-brand-200 hover:text-brand-800 cursor-pointer"
+                className={`w-full flex items-center justify-center gap-1.5 px-3 py-3 pointer-coarse:min-h-11 text-xs border-2 border-dashed transition-colors cursor-pointer ${
+                  isDragging
+                    ? 'border-brand-600 bg-brand-50 text-brand-900 font-semibold'
+                    : 'text-slate-600 border-transparent hover:border-brand-200 hover:text-brand-800'
+                }`}
               >
-                <FileUp className="w-4 h-4" />
+                <FileUp className="w-4 h-4" aria-hidden="true" />
                 فایل دیگری را اینجا رها کنید یا انتخاب کنید
               </button>
             </li>
@@ -573,8 +619,9 @@ export function ImportWordView({
       {editingFile?.form && editingFile.recipe && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-40 bg-slate-100/90 grid place-items-center">
-              <Loader2 className="w-6 h-6 animate-spin text-brand-800" />
+            <div role="status" className="fixed inset-0 z-40 bg-slate-100/90 flex items-center justify-center gap-2 text-sm text-slate-700">
+              <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none text-brand-800" aria-hidden="true" />
+              در حال باز کردن ویرایشگر صفحات…
             </div>
           }
         >
@@ -593,13 +640,17 @@ export function ImportWordView({
             loadExtraFormSources={handleLoadExtraFormSources}
             saveAction={
               editingFile.status === 'saved' && editingFile.saved ? (
-                <button type="button" onClick={() => onOpenDraft(editingFile.saved!)} className="btn btn-primary btn-sm">
-                  <ExternalLink className="w-4 h-4" />
+                <button type="button" onClick={() => onOpenDraft(editingFile.saved!)} className="btn btn-primary btn-sm pointer-coarse:min-h-11">
+                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
                   باز کردن پیش‌نویس
                 </button>
               ) : (
                 <>
-                  {editingFile.error && <span className="text-xs font-semibold text-red-700 max-w-72 truncate" title={editingFile.error}>{editingFile.error}</span>}
+                  {editingFile.error && (
+                    <span role="alert" className="text-xs font-semibold text-red-700 max-w-full sm:max-w-md whitespace-normal break-words">
+                      {editingFile.error}
+                    </span>
+                  )}
                   {!canSaveFile(editingFile) && (
                     <span className="text-xs font-semibold text-red-700" role="status">
                       برای ذخیره (در صفحهٔ قبل): {editingReview?.saveBlockers.join('، ')}
@@ -609,9 +660,9 @@ export function ImportWordView({
                     type="button"
                     onClick={() => void save(editingFile)}
                     disabled={!canSaveFile(editingFile) || editingFile.status === 'saving'}
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-primary btn-sm pointer-coarse:min-h-11"
                   >
-                    {editingFile.status === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />}
+                    {editingFile.status === 'saving' ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileUp className="w-4 h-4" aria-hidden="true" />}
                     ذخیره به‌صورت پیش‌نویس
                   </button>
                 </>
@@ -652,18 +703,20 @@ function FileDetail({
   // The production lines of the user's divisions
   const visibleUnits = useVisibleUnits();
   const [showInfo, setShowInfo] = useState(false);
+  const review = useMemo(() => reviewOfFile(file, changeRequests, initialLoadEnabled), [file, changeRequests, initialLoadEnabled]);
+  const edits = useMemo(() => editsOf(file), [file]);
   if (file.status === 'reading') {
     return (
-      <div className="card p-8 flex items-center justify-center gap-2 text-slate-600">
-        <Loader2 className="w-5 h-5 animate-spin" /> در حال خواندن {file.name}…
+      <div role="status" className="card p-8 flex items-center justify-center gap-2 text-slate-600">
+        <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> در حال خواندن {file.name}…
       </div>
     );
   }
-  if (file.status === 'failed' || !file.result || !file.form || !file.recipe) {
+  if (file.status === 'failed' || !file.result || !file.form || !file.recipe || !review) {
     return (
       <div className="card p-4 bg-red-50 border-red-200 text-sm space-y-2" role="alert">
         <p className="font-semibold text-red-800">{file.name} خوانده نشد: {file.error}</p>
-        <ul className="list-disc pr-5 text-red-900 space-y-0.5 text-xs">
+        <ul className="list-disc ps-5 text-red-900 space-y-0.5 text-xs">
           <li>فایل باید .docx باشد؛ فایل .doc یا PDF را در Word باز کنید و با Save As به‌صورت «Word Document (.docx)» ذخیره کنید.</li>
           <li>فایل نباید رمز داشته باشد یا در Word باز و قفل باشد.</li>
           <li>پس از اصلاح، این ردیف را با ✕ از فهرست بردارید و فایل را دوباره انتخاب کنید.</li>
@@ -672,9 +725,7 @@ function FileDetail({
     );
   }
   const { result, form, recipe } = file;
-  const edits = editsOf(file);
   const set = (patch: Partial<ImportForm>) => onChange({ ...form, ...patch });
-  const review = reviewOfFile(file, changeRequests, initialLoadEnabled)!;
   const actionable = review.open;
   const infos = result.issues.filter((i) => i.level === 'info');
   const locked = file.status === 'saved' || file.status === 'saving';
@@ -705,7 +756,7 @@ function FileDetail({
       {/* Product and where the draft goes */}
       <section className="card p-4 space-y-3">
         <h2 className="section-title">مشخصات محصول</h2>
-        <fieldset disabled={locked} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+        <fieldset disabled={locked} className="grid gap-3 sm:grid-cols-2 text-xs">
           <label className="space-y-1">
             <span className="font-semibold text-slate-600">نام فارسی</span>
             <input
@@ -741,7 +792,7 @@ function FileDetail({
                 aria-invalid={parseBatchSize(form.batchSize) === null || undefined}
                 value={form.batchSize}
                 onChange={(e) => set({ batchSize: e.target.value })}
-                className={`${input} font-mono-num ${parseBatchSize(form.batchSize) === null ? 'border-red-400' : ''}`}
+                className={`${input} font-mono-num`}
               />
               <input dir="ltr" value={form.batchSizeUnit} onChange={(e) => set({ batchSizeUnit: e.target.value })} className={`${input} w-20 font-mono-num`} aria-label="واحد سایز بچ مرجع" />
             </span>
@@ -749,14 +800,14 @@ function FileDetail({
         </fieldset>
 
         <fieldset disabled={locked} className="border-t border-slate-100 pt-3 space-y-2 text-xs">
-          <label className="flex items-center gap-2">
+          <label className="flex flex-wrap items-center gap-2 pointer-coarse:min-h-11">
             <input type="radio" checked={form.target === 'VERSION'} onChange={() => set({ target: 'VERSION' })} disabled={products.length === 0} />
             <span className="font-semibold">نسخه جدید از محصول موجود:</span>
             <select
               id="import-productId"
               value={form.productId}
               onChange={(e) => set({ productId: e.target.value, target: 'VERSION' })}
-              className={`${input} max-w-80`}
+              className={`${input} w-full sm:w-auto sm:max-w-80`}
             >
               <option value="">— محصول را انتخاب کنید —</option>
               {products.map((m) => (
@@ -798,7 +849,7 @@ function FileDetail({
             </select>
           </label>
           {form.target === 'NEW' && (
-            <label className="flex flex-wrap items-center gap-2 pr-6">
+            <label className="flex flex-wrap items-center gap-2 ps-6">
               <span className="font-semibold">نوع:</span>
               <select
                 value={form.reprocessOfProductId ? `R:${form.reprocessOfProductId}` : form.blendOfProductId ? `B:${form.blendOfProductId}` : ''}
@@ -866,11 +917,14 @@ function FileDetail({
 
         {file.error && <ErrorNotice>{file.error}</ErrorNotice>}
         {!!file.earlier?.length && file.status !== 'saved' && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950" role="note">
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950" role="note">
             این فایل پیش‌تر وارد شده است:{' '}
-            {file.earlier
-              .map((e) => `پیش‌نویس ${e.code} نسخهٔ ${toPersianDigits(e.version)}، ${isoFa(e.atIso)}، ${e.by}`)
-              .join(' — ')}
+            {file.earlier.map((e, i) => (
+              <React.Fragment key={`${e.code}-${e.version}-${e.atIso}`}>
+                {i > 0 && ' — '}
+                پیش‌نویس <span dir="ltr" className="font-mono-num font-semibold">{e.code}</span> نسخهٔ {toPersianDigits(e.version)}، {isoFa(e.atIso)}، {e.by}
+              </React.Fragment>
+            ))}
             . اگر همان سند است، به‌جای ورود دوباره همان پیش‌نویس را ادامه دهید.
           </p>
         )}
@@ -893,18 +947,23 @@ function FileDetail({
                   type="button"
                   disabled={locked}
                   onClick={() => openItem(item)}
-                  className="flex-1 flex items-start gap-2 rounded-md px-1 py-0.5 text-right cursor-pointer hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
+                  className="flex-1 flex items-start gap-2 rounded-md px-1 py-1 pointer-coarse:min-h-11 text-start cursor-pointer hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
                   title={locked ? undefined : item.key.startsWith('p:') ? 'رفتن به همین خانه' : 'باز کردن ردیف در ویرایش صفحات'}
                 >
                   <span className={`chip ${style.chip} shrink-0`}>
-                    <style.icon className="w-3.5 h-3.5" />
+                    <style.icon className="w-3.5 h-3.5" aria-hidden="true" />
                     {style.label}
                   </span>
                   <span className="text-slate-700 leading-6">{persianDigitsOutsideQuotes(item.message)}</span>
                 </button>
                 {item.checkable && !locked && (
-                  <label className="shrink-0 inline-flex items-center gap-1 h-7 px-1.5 rounded-md text-slate-700 hover:bg-slate-50 cursor-pointer">
-                    <input type="checkbox" checked={false} onChange={() => onCheck(item.key, true)} />
+                  <label className="shrink-0 inline-flex items-center gap-1 h-7 pointer-coarse:min-h-11 px-1.5 rounded-md text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={false}
+                      aria-label={`بررسی شد: ${item.message.slice(0, 60)}`}
+                      onChange={() => onCheck(item.key, true)}
+                    />
                     بررسی شد
                   </label>
                 )}
@@ -918,8 +977,14 @@ function FileDetail({
             <ul className="mt-1 space-y-1">
               {review.checked.map((item) => (
                 <li key={item.key} className="flex items-start gap-2 text-slate-600">
-                  <label className="shrink-0 inline-flex items-center gap-1 cursor-pointer">
-                    <input type="checkbox" checked disabled={locked} onChange={() => onCheck(item.key, false)} aria-label="برداشتن تیک بررسی" />
+                  <label className="shrink-0 inline-flex items-center gap-1 pointer-coarse:min-h-11 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked
+                      disabled={locked}
+                      onChange={() => onCheck(item.key, false)}
+                      aria-label={`برداشتن تیک بررسی: ${item.message.slice(0, 60)}`}
+                    />
                   </label>
                   <span className="leading-6">{persianDigitsOutsideQuotes(item.message)}</span>
                 </li>
@@ -929,12 +994,12 @@ function FileDetail({
         )}
         {infos.length > 0 && (
           <div className="border-t border-slate-100 pt-2">
-            <button type="button" onClick={() => setShowInfo((v) => !v)} className="btn btn-sm btn-ghost">
-              <ChevronDown className={`w-4 h-4 transition-transform ${showInfo ? 'rotate-180' : ''}`} />
+            <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo} className="btn btn-sm btn-ghost pointer-coarse:min-h-11">
+              <ChevronDown className={`w-4 h-4 transition-transform ${showInfo ? 'rotate-180' : ''}`} aria-hidden="true" />
               {toPersianDigits(infos.length)} اصلاح خودکار متن
             </button>
             {showInfo && (
-              <ul className="mt-1 space-y-1 text-xs text-slate-600 pr-2">
+              <ul className="mt-1 space-y-1 text-xs text-slate-600 ps-2">
                 {infos.map((issue, i) => (
                   <li key={i}>{persianDigitsOutsideQuotes(issue.message)}</li>
                 ))}
@@ -951,28 +1016,28 @@ function FileDetail({
           <span className="chip chip-neutral">{toPersianDigits(recipe.bomItems.length)} ردیف</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-right">
-            <thead className="bg-slate-50 text-slate-600">
+          <table className="table-ui text-xs">
+            <thead>
               <tr>
-                <th className="p-2 font-semibold w-10">ردیف</th>
-                <th className="p-2 font-semibold">کد کالا</th>
-                <th className="p-2 font-semibold">نام کالا</th>
-                <th className="p-2 font-semibold">واحد</th>
-                <th className="p-2 font-semibold">مقدار استاندارد</th>
+                <th scope="col" className="w-10">ردیف</th>
+                <th scope="col">کد کالا</th>
+                <th scope="col">نام کالا</th>
+                <th scope="col">واحد</th>
+                <th scope="col">مقدار استاندارد</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {recipe.bomItems.map((b, i) => {
                 const level = rowLevel(actionable, b.id);
                 return (
                   <tr key={b.id} className={level ? LEVEL_STYLE[level].row : ''}>
-                    <td className="p-2 font-mono-num text-slate-600">{toPersianDigits(i + 1)}</td>
-                    <td className="p-2 font-mono-num" dir="ltr">
+                    <td className="font-mono-num text-slate-600">{toPersianDigits(i + 1)}</td>
+                    <td className="font-mono-num" dir="ltr">
                       {b.materialCode}
                     </td>
-                    <td className="p-2 font-semibold text-slate-800">{b.materialName}</td>
-                    <td className="p-2">{b.unit}</td>
-                    <td className="p-2 font-mono-num">
+                    <td className="font-semibold text-slate-800">{b.materialName}</td>
+                    <td>{b.unit}</td>
+                    <td className="font-mono-num">
                       {b.amountGroupHidden ? <span className="text-slate-600">مشترک با ردیف بالا</span> : b.standardAmount || '—'}
                     </td>
                   </tr>
@@ -1000,7 +1065,7 @@ function FileDetail({
               <li key={s.id} className={`p-3 space-y-1.5 ${level ? LEVEL_STYLE[level].row : ''}`}>
                 {s.sectionTitleFa && (
                   <div className="font-bold text-brand-800">
-                    {s.sectionTitleFa} <span className="font-normal">{s.sectionTitleEn}</span>
+                    {s.sectionTitleFa} {s.sectionTitleEn && <span className="font-normal" dir="ltr">{s.sectionTitleEn}</span>}
                   </div>
                 )}
                 <div className="flex items-baseline gap-2">
@@ -1010,11 +1075,13 @@ function FileDetail({
                 </div>
                 <div className="text-slate-800 leading-6">{s.operationDescription}</div>
                 {s.measurements.length > 0 && (
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono-num" dir="ltr">
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-lg bg-slate-50 p-2">
+                    <dt className="text-slate-600 font-semibold pb-0.5">ثبت نتایج</dt>
+                    <dt className="text-slate-600 font-semibold pb-0.5">تنظیم نهایی</dt>
                     {s.measurements.map((m) => (
                       <React.Fragment key={m.id}>
-                        <dd>{m.resultPrompt || '—'}</dd>
-                        <dd className={m.resultPrompt && m.resultPrompt !== '-' && !m.finalAdjustment ? 'text-red-700 font-bold' : ''}>
+                        <dd className="font-mono-num text-end" dir="ltr">{m.resultPrompt || '—'}</dd>
+                        <dd className={`font-mono-num text-end ${m.resultPrompt && m.resultPrompt !== '-' && !m.finalAdjustment ? 'text-red-700 font-bold' : ''}`} dir="ltr">
                           {m.finalAdjustment || (m.resultPrompt && m.resultPrompt !== '-' ? 'خالی' : '—')}
                         </dd>
                       </React.Fragment>
@@ -1026,17 +1093,17 @@ function FileDetail({
           })}
         </ol>
         <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-xs text-right">
-            <thead className="bg-slate-50 text-slate-600">
+          <table className="table-ui text-xs">
+            <thead>
               <tr>
-                <th className="p-2 font-semibold w-10">#</th>
-                <th className="p-2 font-semibold">تجهیز</th>
-                <th className="p-2 font-semibold">شرح عملیات</th>
-                <th className="p-2 font-semibold">ثبت نتایج</th>
-                <th className="p-2 font-semibold">تنظیم نهایی</th>
+                <th scope="col" className="w-12">ردیف</th>
+                <th scope="col">تجهیز</th>
+                <th scope="col">شرح عملیات</th>
+                <th scope="col">ثبت نتایج</th>
+                <th scope="col">تنظیم نهایی</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {recipe.manufacturingSteps.map((s, i) => {
                 const level = rowLevel(actionable, s.id);
                 return (
@@ -1044,7 +1111,7 @@ function FileDetail({
                     {s.sectionTitleFa && (
                       <tr className="bg-brand-50">
                         <td colSpan={5} className="p-2 font-bold text-brand-800">
-                          {s.sectionTitleFa} <span className="font-normal">{s.sectionTitleEn}</span>
+                          {s.sectionTitleFa} {s.sectionTitleEn && <span className="font-normal" dir="ltr">{s.sectionTitleEn}</span>}
                         </td>
                       </tr>
                     )}
@@ -1055,12 +1122,12 @@ function FileDetail({
                       </td>
                       <td className="p-2 text-slate-600 whitespace-nowrap">{s.equipmentName}</td>
                       <td className="p-2 text-slate-800 leading-6 min-w-64">{s.operationDescription}</td>
-                      <td className="p-2 font-mono-num whitespace-nowrap" dir="ltr">
+                      <td className="p-2 font-mono-num" dir="ltr">
                         {s.measurements.map((m) => (
                           <div key={m.id}>{m.resultPrompt || '—'}</div>
                         ))}
                       </td>
-                      <td className="p-2 font-mono-num whitespace-nowrap" dir="ltr">
+                      <td className="p-2 font-mono-num" dir="ltr">
                         {s.measurements.map((m) => (
                           <div key={m.id} className={m.resultPrompt && m.resultPrompt !== '-' && !m.finalAdjustment ? 'text-red-700 font-bold' : ''}>
                             {m.finalAdjustment || (m.resultPrompt && m.resultPrompt !== '-' ? 'خالی' : '—')}
@@ -1076,26 +1143,26 @@ function FileDetail({
         </div>
       </section>
       {/* Save stays in sight at the bottom while the issues and the pages are read */}
-      <div className="sticky bottom-16 md:bottom-0 z-10 card shadow-lg px-4 py-3 flex flex-wrap items-center gap-2">
+      <div className="sticky bottom-16 md:bottom-0 z-10 card shadow-lg px-3 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center gap-2">
         {file.status === 'saved' && file.saved ? (
           <>
             <span className="chip chip-success">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               پیش‌نویس {file.saved.code} نسخه {toPersianDigits(file.saved.version)} ساخته شد
             </span>
-            <button type="button" onClick={() => onOpenDraft(file.saved!)} className="btn btn-primary">
-              <ExternalLink className="w-4 h-4" />
+            <button type="button" onClick={() => onOpenDraft(file.saved!)} className="btn btn-primary pointer-coarse:min-h-11">
+              <ExternalLink className="w-4 h-4" aria-hidden="true" />
               باز کردن پیش‌نویس
             </button>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => onEditPages()} disabled={locked} className="btn btn-secondary">
-              <FilePen className="w-4 h-4" />
+            <button type="button" onClick={() => onEditPages()} disabled={locked} className="btn btn-secondary pointer-coarse:min-h-11">
+              <FilePen className="w-4 h-4" aria-hidden="true" />
               ویرایش صفحات
             </button>
-            <button type="button" onClick={onSave} disabled={!canSave || locked} className="btn btn-primary">
-              {file.status === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />}
+            <button type="button" onClick={onSave} disabled={!canSave || locked} className="btn btn-primary pointer-coarse:min-h-11">
+              {file.status === 'saving' ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileUp className="w-4 h-4" aria-hidden="true" />}
               ذخیره به‌صورت پیش‌نویس
             </button>
             {edits > 0 && <span className="chip chip-warning">{toPersianDigits(edits)} ویرایش ذخیره‌نشده</span>}

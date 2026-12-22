@@ -53,7 +53,7 @@ export function SortTh({
   const active = sort?.key === sortKey;
   const Icon = !active ? ChevronsUpDown : sort!.dir === 'asc' ? ArrowUp : ArrowDown;
   return (
-    <th aria-sort={active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
+    <th scope="col" aria-sort={active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}

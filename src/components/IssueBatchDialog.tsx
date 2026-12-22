@@ -451,7 +451,7 @@ export const IssueBatchDialog: React.FC<IssueBatchDialogProps> = ({
                     <FieldLabel optional>بچ‌های مخلوط‌شده (برای ردیابی)</FieldLabel>
                     <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 border border-slate-200 rounded-lg bg-slate-50/40">
                       {blendCandidates.map((b) => (
-                        <label key={b.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-slate-200 bg-white text-xs cursor-pointer hover:border-brand-300">
+                        <label key={b.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer transition-colors hover:border-brand-300">
                           <input
                             type="checkbox"
                             checked={sources.includes(b.batchNo)}

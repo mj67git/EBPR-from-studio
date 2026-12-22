@@ -321,7 +321,7 @@ export function ChangeRequestsView({
               compact
               action={
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setQuery(''); setStatusFilter(''); }}>
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                   پاک کردن جستجو و فیلتر
                 </button>
               }
@@ -336,7 +336,7 @@ export function ChangeRequestsView({
                 const x = cellsOf(r, true);
                 return (
                   <li key={r.id}>
-                    <button type="button" onClick={() => openRequest(r.id)} className="w-full text-right p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
+                    <button type="button" onClick={() => openRequest(r.id)} className="w-full text-start p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-mono-num font-bold" dir="ltr">
                           {r.requestNo}
@@ -391,7 +391,7 @@ export function ChangeRequestsView({
                         <td>{x.status}</td>
                         <td>{x.age}</td>
                         <td className="text-slate-500 group-hover:text-brand-800">
-                          <ChevronLeft className="w-4 h-4" />
+                          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                         </td>
                       </tr>
                     );

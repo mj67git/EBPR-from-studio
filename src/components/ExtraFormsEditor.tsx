@@ -113,30 +113,30 @@ export function ExtraFormsEditor({
                 type="button"
                 onClick={() => setOpenId(open ? null : form.id)}
                 aria-expanded={open}
-                className="flex-1 min-w-0 flex items-center gap-2 text-right font-bold ui-caption cursor-pointer"
+                className="flex-1 min-w-0 flex items-center gap-2 text-start font-bold ui-caption cursor-pointer"
               >
-                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open ? '' : 'rotate-90'}`} aria-hidden="true" />
+                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? '' : 'rotate-90'}`} aria-hidden="true" />
                 <span className="truncate">{form.titleFa || 'فرم ضمیمه بی‌نام'}</span>
               </button>
               <span className="chip chip-info">{place}</span>
               <span className="flex items-center gap-0.5">
-                <button type="button" className="btn btn-ghost btn-icon h-7 w-7" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`بردن «${form.titleFa}» به بالا`} title="بالا">
-                  <ArrowUp className="w-3.5 h-3.5" />
+                <button type="button" className="btn btn-ghost btn-icon h-7 w-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`بردن «${form.titleFa}» به بالا`} title="بالا">
+                  <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
-                <button type="button" className="btn btn-ghost btn-icon h-7 w-7" disabled={i === forms.length - 1} onClick={() => move(i, i + 1)} aria-label={`بردن «${form.titleFa}» به پایین`} title="پایین">
-                  <ArrowDown className="w-3.5 h-3.5" />
+                <button type="button" className="btn btn-ghost btn-icon h-7 w-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={i === forms.length - 1} onClick={() => move(i, i + 1)} aria-label={`بردن «${form.titleFa}» به پایین`} title="پایین">
+                  <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
-                <button type="button" className="btn btn-ghost btn-icon h-7 w-7" onClick={() => add({ ...withNewIds(form), titleFa: `${form.titleFa} (کپی)` })} aria-label={`تکثیر «${form.titleFa}»`} title="تکثیر">
-                  <Copy className="w-3.5 h-3.5" />
+                <button type="button" className="btn btn-ghost btn-icon h-7 w-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => add({ ...withNewIds(form), titleFa: `${form.titleFa} (کپی)` })} aria-label={`تکثیر «${form.titleFa}»`} title="تکثیر">
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-icon h-7 w-7 hover:text-red-700"
+                  className="btn btn-ghost btn-icon h-7 w-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-red-700"
                   onClick={() => onDelete(`فرم ضمیمهٔ «${form.titleFa}»`, (prev) => ({ ...prev, extraForms: (prev.extraForms ?? []).filter((f) => f.id !== form.id) }))}
                   aria-label={`حذف «${form.titleFa}»`}
                   title="حذف"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </span>
             </div>
@@ -190,11 +190,11 @@ export function ExtraFormsEditor({
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-sm btn-primary" onClick={() => add(blankExtraForm(rowId('xf')))}>
-          <FilePlus2 className="w-3.5 h-3.5" />
+          <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
           فرم ضمیمهٔ تازه
         </button>
         <button type="button" className="btn btn-sm btn-secondary" onClick={() => fileRef.current?.click()}>
-          <FileText className="w-3.5 h-3.5" />
+          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
           ورود یک جدول از فایل Word
         </button>
         <input
@@ -210,7 +210,7 @@ export function ExtraFormsEditor({
         />
         {loadSources && (
           <button type="button" className="btn btn-sm btn-secondary" onClick={() => void openSources()}>
-            <Files className="w-3.5 h-3.5" />
+            <Files className="w-3.5 h-3.5" aria-hidden="true" />
             کپی از MBR دیگر
           </button>
         )}
@@ -252,7 +252,7 @@ export function ExtraFormsEditor({
           <div className="p-4 text-sm">
             {sources === 'loading' ? (
               <p className="flex items-center gap-2 text-slate-600">
-                <Loader2 className="w-4 h-4 animate-spin" /> در حال دریافت…
+                <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> در حال دریافت…
               </p>
             ) : sources.length === 0 ? (
               <p className="text-slate-600">هیچ MBR دیگری فرم ضمیمه ندارد.</p>

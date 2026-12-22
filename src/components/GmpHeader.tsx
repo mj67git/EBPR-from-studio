@@ -24,11 +24,11 @@ export const GmpHeader: React.FC<GmpHeaderProps> = ({ product, page }) => {
             <span className="font-semibold">Batch No.:</span>
             <span className="font-mono-num font-bold">{product.batchNo}</span>
           </div>
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex flex-col leading-tight">
             <span className="font-bold text-blue-950 print:text-black">
               شماره صفحه: {toPersianDigits(page.pageNumber)} از {toPersianDigits(page.totalPages)}
             </span>
-            <span className="text-[10px]" dir="ltr">
+            <span className="text-[10px] text-left" dir="ltr">
               (Page)
             </span>
           </div>

@@ -151,7 +151,7 @@ export function ReturnCheckDialog({
               <span className="space-y-0.5">
                 <span className="block font-semibold text-slate-800 leading-5">
                   بچ‌رکورد برگشتی به‌صورت چشمی بررسی و تطبیق شد (صفحات و مندرجات).
-                  <span className="text-red-600 mr-1" aria-hidden="true">
+                  <span className="text-red-600 ms-1" aria-hidden="true">
                     *
                   </span>
                 </span>

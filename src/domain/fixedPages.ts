@@ -182,7 +182,7 @@ export const DEFAULT_PRIMARY_WEIGHING: Required<Omit<PrimaryWeighingOverride, 'f
   signatures: [
     { label: 'نام نماینده انبار (Warehouse Representative Name):', subLabel: 'تاریخ و امضاء (Date & Signature):' },
     { label: 'نام نماینده تولید (Production Representative Name):', subLabel: 'تاریخ و امضاء (Date & Signature):' },
-    { label: 'نام نماینده IPQC (IPQC Representative Name):', subLabel: 'تاریخ و امضاء (Date & Signature):' },
+    { label: 'IPQC (IPQC Representative Name):', subLabel: 'تاریخ و امضاء (Date & Signature):' },
   ],
 };
 
@@ -362,8 +362,8 @@ export const DEFAULT_TABLE_FORM_META: Record<
   reconciliationMeta: {
     titleFa: 'عنوان : فرم تطبیق بچ',
     titleEn: '(Batch reconciliation)',
-    formula1: '۱. بازده (٪) = (مقدار واقعی / مقدار استاندارد) × ۱۰۰',
-    formula2: '۲. تطبیق بچ = [ (دریافتی A + مازاد E) − (مصرف شده B + قابل برگشت D + ضایعات C) ]',
+    formula1: '۱. بازده (%) = (مقدار واقعی / مقدار استاندارد) × ۱۰۰',
+    formula2: '۲. تطبیق بچ = [ (دریافتی A + مازاد E) - (مصرف شده B + قابل برگشت D + ضایعات C) ]',
     signatures: [
       { label: 'مدیر تولید (Production Manager):', subLabel: 'تاریخ/ امضاء (Date & Signature):' },
       { label: 'امضاء مدیر برنامه ریزی و انبار ها (Planning & Warehouses Manager Signature):', subLabel: 'تاریخ (Date):' },

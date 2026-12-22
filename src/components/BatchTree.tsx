@@ -173,10 +173,10 @@ export function BatchTree({
   };
 
   const icon = (n: BatchTreeNode) => {
-    if (n.kind === 'GROUP') return <Layers className="w-3.5 h-3.5 text-slate-600" />;
-    if (n.kind === 'PACKAGING') return <Package className="w-3.5 h-3.5 text-slate-600" />;
-    if (n.batch?.isReprocessBatch) return <RotateCcw className="w-3 h-3 text-violet-700" />;
-    if (n.batch?.isBlendBatch) return <Blend className="w-3 h-3 text-cyan-700" />;
+    if (n.kind === 'GROUP') return <Layers className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />;
+    if (n.kind === 'PACKAGING') return <Package className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />;
+    if (n.batch?.isReprocessBatch) return <RotateCcw className="w-3 h-3 text-amber-700 shrink-0" aria-hidden="true" />;
+    if (n.batch?.isBlendBatch) return <Blend className="w-3 h-3 text-brand-700 shrink-0" aria-hidden="true" />;
     return null;
   };
 
@@ -227,7 +227,7 @@ export function BatchTree({
           title={describe(node)}
           style={{ paddingInlineStart: depth * 14 }}
           className={`relative isolate flex items-center gap-1.5 h-8 lg:h-7 rounded-lg cursor-pointer text-xs outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-            selected ? 'text-white' : match ? 'bg-amber-100 text-slate-900' : 'text-slate-700 hover:bg-slate-100'
+            selected ? 'text-white' : match ? 'bg-amber-100 text-slate-900 ring-1 ring-inset ring-amber-300' : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
           {depth > 0 && !last && !selected && (
@@ -243,10 +243,10 @@ export function BatchTree({
                 focusRow(node.key);
                 toggle(node.key);
               }}
-              className={`grid h-6 w-6 shrink-0 place-items-center rounded cursor-pointer [&>svg]:rounded [&>svg]:border [&>svg]:p-px ${
+              className={`touch-hit grid h-6 w-6 shrink-0 place-items-center rounded cursor-pointer [&>svg]:rounded [&>svg]:border [&>svg]:p-px ${
                 selected ? '[&>svg]:border-white/60' : '[&>svg]:border-slate-400 [&>svg]:bg-white text-slate-600 hover:[&>svg]:border-brand-600'
               }`}
-              aria-label={isOpen ? 'بستن شاخه' : 'باز کردن شاخه'}
+              aria-label={isOpen ? `بستن شاخهٔ ${node.label}` : `باز کردن شاخهٔ ${node.label}`}
             >
               <BranchChevron open={isOpen} />
             </button>
@@ -267,7 +267,7 @@ export function BatchTree({
             </span>
           )}
           {state && (
-            <span className={`mr-auto pl-2 text-xs font-medium whitespace-nowrap ${selected ? 'text-white/90' : STATE_TEXT[state.tone]}`}>
+            <span className={`ms-auto pe-2 text-xs font-medium whitespace-nowrap ${selected ? 'text-white/90' : STATE_TEXT[state.tone]}`}>
               {state.short}
             </span>
           )}
@@ -295,13 +295,13 @@ export function BatchTree({
           <button
             type="button"
             onClick={() => setRootLimit((n) => n + MORE_ROOTS)}
-            className="touch-hit text-right text-xs text-brand-800 font-semibold cursor-pointer"
+            className="touch-hit text-start text-xs text-brand-800 font-semibold cursor-pointer"
           >
             {toPersianDigits(Math.min(MORE_ROOTS, hidden))} مورد بیشتر (از {toPersianDigits(roots.length)})
           </button>
         )}
         {!searching && rootLimit > RECENT_ROOTS && roots.length > RECENT_ROOTS && (
-          <button type="button" onClick={() => setRootLimit(RECENT_ROOTS)} className="touch-hit text-right text-xs text-slate-600 font-semibold cursor-pointer">
+          <button type="button" onClick={() => setRootLimit(RECENT_ROOTS)} className="touch-hit text-start text-xs text-slate-600 font-semibold cursor-pointer">
             نمایش کمتر
           </button>
         )}

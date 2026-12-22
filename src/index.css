@@ -76,6 +76,26 @@
   --color-red-950: #401414;
   /* Behind the content */
   --color-app: #f5f7fa;
+  /* Chart palette (CVD-safe categorical series, ordinal blues, grid/surface neutrals) */
+  --color-chart-series-1: #2a78d6;
+  --color-chart-series-2: #eb6834;
+  --color-chart-series-3: #1baf7a;
+  --color-chart-series-4: #eda100;
+  --color-chart-series-5: #e87ba4;
+  --color-chart-series-6: #008300;
+  --color-chart-series-7: #6250d6;
+  --color-chart-blue-1: #86b6ef;
+  --color-chart-blue-2: #5598e7;
+  --color-chart-blue-3: #3987e5;
+  --color-chart-blue-4: #1c5cab;
+  --color-chart-blue-5: #104281;
+  --color-chart-muted: #94a3b8;
+  --color-chart-grid: #e5e7eb;
+  --color-chart-grid-subtle: #eef2f7;
+  --color-chart-axis-text: #64748b;
+  --color-chart-ink: #0f172a;
+  --color-chart-border: #e2e8f0;
+  --color-chart-surface: #ffffff;
   /* Motion (DESIGN.md, Motion): quick to start, soft to settle */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -152,13 +172,16 @@
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.7);
     backdrop-filter: blur(16px) saturate(1.4);
   }
+  .glass-menu {
+    background: rgb(255 255 255 / 0.92);
+  }
   /* The page behind the content */
   .app-backdrop {
     background-color: var(--color-app);
   }
 
   .field {
-    @apply h-9 w-full bg-white border border-slate-300 rounded-lg px-3 text-[15px] text-slate-900 placeholder:text-slate-500 outline-none transition-colors focus:border-brand-600 focus:ring-1 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-600;
+    @apply h-9 w-full bg-white border border-slate-300 rounded-lg px-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none transition-colors focus:border-brand-600 focus:ring-1 focus:ring-brand-600 disabled:bg-slate-50 disabled:text-slate-600;
   }
   textarea.field {
     @apply h-auto min-h-[4.75rem] py-2 leading-6 resize-y;
@@ -169,7 +192,7 @@
     @apply flex-1 w-full px-4 lg:px-8 py-6 space-y-5 text-sm;
   }
   .page-title {
-    @apply text-xl font-extrabold text-slate-900 leading-snug text-balance;
+    @apply text-xl font-bold text-slate-900 leading-snug text-balance;
   }
   .section-title {
     @apply text-base font-bold text-slate-900 text-balance;
@@ -493,7 +516,11 @@
   details::details-content {
     height: 0;
     overflow: clip;
-    transition: height 220ms ease, content-visibility 220ms allow-discrete;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    details::details-content {
+      transition: height 220ms ease, content-visibility 220ms allow-discrete;
+    }
   }
   details[open]::details-content {
     height: auto;
@@ -512,7 +539,8 @@
 
 /* Asked for less transparency: the glass becomes plain white */
 @media (prefers-reduced-transparency: reduce) {
-  .glass {
+  .glass,
+  .glass-menu {
     background: #ffffff;
     backdrop-filter: none;
   }
@@ -554,6 +582,24 @@
   .label-in {
     animation: draw-fade 180ms ease 60ms backwards;
   }
+}
+/* Subtle thin scrollbar inside the navy sidebar */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.22);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(255 255 255 / 0.36);
 }
 @keyframes badge-bump {
   35% {
@@ -887,17 +933,6 @@
 /* Jumping to a page keeps it clear of the sticky app header */
 .a4-page {
   scroll-margin-top: 4.5rem;
-}
-
-/* On screen, let the browser skip layout/paint for off-screen preview pages (not the fit probe or print) */
-@media screen {
-  .bpr-preview-zoom .a4-page {
-    content-visibility: auto;
-    contain-intrinsic-size: 210mm 297mm;
-  }
-  .bpr-preview-zoom .a4-page.a4-landscape {
-    contain-intrinsic-size: 297mm 210mm;
-  }
 }
 
 @media print {

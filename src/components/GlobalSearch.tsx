@@ -154,7 +154,7 @@ export function GlobalSearch({
                     onClick={() => choose(hit)}
                     className={`flex items-center gap-3 mx-1.5 px-2.5 py-2 rounded-lg cursor-pointer ${selected ? 'bg-brand-50' : ''}`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${selected ? 'text-brand-800' : 'text-slate-600'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${selected ? 'text-brand-800' : 'text-slate-600'}`} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                       <div className={`text-sm font-bold text-slate-900 truncate ${hit.ltr ? 'font-mono-num' : ''}`} dir={hit.ltr ? 'ltr' : undefined} style={hit.ltr ? { textAlign: 'right' } : undefined}>
                         {hit.title}
@@ -180,7 +180,7 @@ export function GlobalSearch({
         <span>
           <kbd className="kbd">Esc</kbd> بستن
         </span>
-        <span className="mr-auto" dir="ltr">
+        <span className="ms-auto" dir="ltr">
           <kbd className="kbd">Ctrl</kbd> + <kbd className="kbd">K</kbd>
         </span>
       </div>

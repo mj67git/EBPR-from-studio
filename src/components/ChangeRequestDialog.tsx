@@ -393,7 +393,7 @@ export function ChangeRequestDialog({
               ثبت توسط {request.registeredBy} در {isoFa(request.registeredAtIso)}
               {request.closeNote && <> — {request.closeNote}</>}
               {auditHref && (
-                <a href={auditHref} className="touch-hit mr-2 font-semibold text-brand-800 underline underline-offset-2">
+                <a href={auditHref} className="touch-hit ms-2 font-semibold text-brand-800 underline underline-offset-2">
                   سابقهٔ ممیزی این رکورد
                 </a>
               )}
@@ -423,7 +423,7 @@ export function ChangeRequestDialog({
           </button>
           {!readOnly && (
             <button type="submit" disabled={busy} className="btn btn-primary">
-              {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+              {busy && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               {request ? 'ذخیره تغییرات' : 'ثبت درخواست'}
             </button>
           )}

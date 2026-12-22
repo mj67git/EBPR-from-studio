@@ -36,7 +36,7 @@ export const PRIMARY_WEIGHING_CHECKLIST_ITEMS: Array<{
   {
     no: 1,
     // ltr{…}: the tolerance reads «22±3 °C» in the right-to-left line (richText)
-    text: 'دمای اتاق توزین در محدوده ltr{22±3 °C} و رطوبت در شروع و حین کار زیر 30-60 درصد باشد.',
+    text: 'دمای اتاق توزین در محدوده ltr{22±3 °C} و رطوبت در شروع و حین کار زیر ltr{30-60} درصد باشد.',
     hasProductionCheck: false,
   },
   {

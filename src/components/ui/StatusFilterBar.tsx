@@ -26,7 +26,7 @@ export function StatusFilterBar<K extends string>({
             type="button"
             aria-pressed={pressed}
             onClick={() => onChange(pressed ? '' : o.key)}
-            className={`inline-flex items-center gap-2 h-9 pointer-coarse:h-11 rounded-full border px-3.5 text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-brand-600 ${
+            className={`inline-flex items-center gap-2 h-9 pointer-coarse:h-11 rounded-lg border px-3.5 text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-brand-600 ${
               pressed
                 ? 'border-[var(--color-brand-600)] bg-[color-mix(in_srgb,var(--color-brand-600)_8%,white)] text-slate-900 ring-1 ring-[var(--color-brand-600)]'
                 : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'

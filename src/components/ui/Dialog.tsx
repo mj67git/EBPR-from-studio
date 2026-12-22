@@ -159,7 +159,7 @@ export function Dialog({
   return (
     <motion.div
       ref={rootRef}
-      className="no-print fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[3px] flex items-center justify-center p-4"
+      className="no-print fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -170,7 +170,7 @@ export function Dialog({
       <motion.div
         ref={panelRef}
         tabIndex={-1}
-        className={`outline-none bg-white rounded-xl ${width} w-full shadow-2xl border border-white/70 ring-1 ring-slate-900/5 flex flex-col max-h-[calc(100dvh-2rem)]`}
+        className={`outline-none bg-white rounded-xl ${width} w-full shadow-xl border border-slate-200 flex flex-col max-h-[calc(100dvh-2rem)]`}
         initial={{ opacity: 0, scale: 0.97, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.26, ease: [0.16, 1, 0.3, 1] } }}
       >
@@ -187,7 +187,7 @@ export function Dialog({
             {subtitle && <p className="text-xs text-slate-600 mt-1 leading-relaxed">{subtitle}</p>}
           </div>
           <button type="button" onClick={close} className="btn btn-ghost btn-icon h-8 w-8 shrink-0" aria-label="بستن">
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         <div className={bodyClassName}>{children}</div>
@@ -277,7 +277,7 @@ export function ReasonDialog({
             className={`btn ${danger ? 'btn-danger' : signs ? 'btn-sign' : 'btn-primary'}`}
           >
             {busy ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : signs ? (
               <PenLine className={`w-4 h-4 ${danger ? '' : 'btn-sign-icon'}`} aria-hidden="true" />
             ) : null}

@@ -29,7 +29,7 @@ export function SearchField({
 }) {
   return (
     <div className={`relative ${className}`}>
-      <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <Search className="w-4 h-4 text-slate-600 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
       <input
         {...inputProps}
         ref={inputRef}
@@ -48,17 +48,17 @@ export function SearchField({
         placeholder={placeholder}
         aria-label={label ?? placeholder}
         autoFocus={autoFocus}
-        className={`field pr-9 ${value ? 'pl-8' : ''} [&::-webkit-search-cancel-button]:hidden ${inputClassName}`}
+        className={`field ps-9 ${value ? 'pe-10' : ''} [&::-webkit-search-cancel-button]:hidden ${inputClassName}`}
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange('')}
-          className="absolute left-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+          className="touch-hit absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
           aria-label="پاک کردن جستجو"
           title="پاک کردن جستجو"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       )}
     </div>

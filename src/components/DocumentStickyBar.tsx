@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUp, Loader2 } from 'lucide-react';
 import { toPersianDigits } from '../utils/pagination';
+import { scrollBehavior } from '../utils/motion';
 import { useActivePage } from './PageNavigator';
 
 export interface StickyAction {
@@ -54,9 +55,15 @@ export function DocumentStickyBar({
   };
   if (!away) return null;
   return (
-    <div className="no-print sticky top-16 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 text-sm shadow-sm backdrop-blur lg:px-6" role="region" aria-label="نوار سند">
-      <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="btn btn-sm btn-ghost btn-icon" aria-label="بازگشت به بالای صفحه" title="بالای صفحه">
-        <ArrowUp className="w-4 h-4" />
+    <div className="no-print sticky top-16 z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 text-sm shadow-xs lg:px-6" role="region" aria-label="نوار سند">
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
+        className="btn btn-sm btn-ghost btn-icon pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        aria-label="بازگشت به بالای صفحه"
+        title="بالای صفحه"
+      >
+        <ArrowUp className="w-4 h-4" aria-hidden="true" />
       </button>
       <div className="min-w-0 flex-1 truncate">
         <span className="font-bold text-slate-900">{title}</span>
@@ -80,15 +87,15 @@ export function DocumentStickyBar({
             placeholder={toPersianDigits(page)}
             onChange={(e) => setTyped(e.target.value)}
             onBlur={() => typed && jump()}
-            className="field h-8 w-12 text-center font-mono-num"
+            className="field h-8 pointer-coarse:min-h-11 w-12 text-center font-mono-num"
             aria-label={`صفحهٔ فعلی ${toPersianDigits(page)} از ${toPersianDigits(pageCount)}؛ شمارهٔ صفحه را بنویسید تا به آن بروید`}
           />
         </label>
         <span className="whitespace-nowrap font-mono-num">از {toPersianDigits(pageCount)}</span>
       </form>
       {action && (
-        <button type="button" onClick={action.onClick} disabled={action.disabled} title={action.blockedReason ?? action.hint} className="btn btn-sm btn-primary">
-          {action.busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <action.icon className="w-4 h-4" />}
+        <button type="button" onClick={action.onClick} disabled={action.disabled} title={action.blockedReason ?? action.hint} className="btn btn-sm btn-primary pointer-coarse:min-h-11">
+          {action.busy ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <action.icon className="w-4 h-4" aria-hidden="true" />}
           <span className="max-sm:hidden">{action.label}</span>
         </button>
       )}

@@ -87,22 +87,44 @@ export function useTextTarget<T extends HTMLInputElement | HTMLTextAreaElement>(
   }, [offer, ref, label, kind]);
 }
 
-/**
- * Holds the editor's fields and the toolbar. `toolbarClassName` places the toolbar (sticky
- * under the page header); the fields go in `children`.
- */
-export function TextToolsProvider({
-  children,
-  toolbarClassName = '',
-  compactUntilTextFocus = false,
+interface TargetStore {
+  get: () => Target | null;
+  set: (next: Target | null) => void;
+  subscribe: (fn: () => void) => () => void;
+}
+
+function createTargetStore(): TargetStore {
+  let current: Target | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set: (next) => {
+      if (current === next) return;
+      current = next;
+      listeners.forEach((fn) => fn());
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+  };
+}
+
+const TextToolbar = React.memo(function TextToolbar({
+  store,
+  wrapRef,
+  toolbarClassName,
+  compactUntilTextFocus,
 }: {
-  children: React.ReactNode;
-  toolbarClassName?: string;
-  compactUntilTextFocus?: boolean;
+  store: TargetStore;
+  wrapRef: React.RefObject<HTMLDivElement | null>;
+  toolbarClassName: string;
+  compactUntilTextFocus: boolean;
 }) {
-  const [target, setTarget] = useState<Target | null>(null);
+  const target = React.useSyncExternalStore(store.subscribe, store.get, store.get);
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
   // The toolbar's height, as --text-tools-h, so a table header can stick just under a sticky toolbar
   useEffect(() => {
     const bar = toolbarRef.current;
@@ -110,24 +132,8 @@ export function TextToolsProvider({
     const ro = new ResizeObserver(() => wrapRef.current?.style.setProperty('--text-tools-h', `${bar.offsetHeight}px`));
     ro.observe(bar);
     return () => ro.disconnect();
-  }, []);
-  const offered = useRef(false);
-  const offer = useCallback((t: Target) => {
-    offered.current = true;
-    setTarget(t);
-  }, []);
-  // A field that does not offer itself (an amount, a date, a choice) turns the toolbar off; the
-  // field's own handler runs first, so a field that did offer itself keeps it on
-  const onFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
-    const el = e.target as HTMLElement;
-    if (toolbarRef.current?.contains(el) || !el.matches('input, textarea, select')) return;
-    offered.current = false;
-    queueMicrotask(() => {
-      if (offered.current) return;
-      const name = el.getAttribute('aria-label') || (el as HTMLInputElement).placeholder || 'این خانه';
-      setTarget({ label: name });
-    });
-  };
+  }, [wrapRef]);
+
   const kind = target?.kind;
   const name = toPersianDigits(target?.label ?? '');
   const off = !target ? 'ابتدا در یک خانهٔ متن کلیک کنید' : !kind ? `«${name}» متن قالب‌دار نمی‌گیرد` : undefined;
@@ -145,59 +151,104 @@ export function TextToolsProvider({
       title={props.off ?? props.title}
       dir={props.ltr ? 'ltr' : undefined}
       className={`inline-flex items-center justify-center gap-1 h-7 min-w-7 px-1.5 rounded-md text-xs ${
-        props.off ? 'text-slate-400 cursor-not-allowed' : 'text-slate-800 hover:bg-slate-100'
+        props.off ? 'text-slate-500 opacity-70 cursor-not-allowed' : 'text-slate-800 hover:bg-slate-100'
       }`}
     >
       {props.children}
     </button>
   );
+
+  return (
+    <div
+      ref={toolbarRef}
+      data-text-toolbar
+      role="toolbar"
+      aria-label="ابزار متن"
+      className={`flex flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-slate-200 bg-white px-2 py-1 shadow-sm ${toolbarClassName} ${compactUntilTextFocus && !kind ? 'max-xl:hidden' : ''}`}
+    >
+      <span className="ui-caption text-slate-600">متن</span>
+      {button({ title: 'زیرنویس: متن انتخاب‌شده پایین‌تر و کوچک‌تر چاپ شود (مثلاً H₂O)', off: scriptsOff, onClick: () => use(wrap('_')), children: <><Subscript className="w-3.5 h-3.5" aria-hidden="true" />زیرنویس</> })}
+      {button({ title: 'بالانویس: متن انتخاب‌شده بالاتر و کوچک‌تر چاپ شود (مثلاً m³)', off: scriptsOff, onClick: () => use(wrap('^')), children: <><Superscript className="w-3.5 h-3.5" aria-hidden="true" />بالانویس</> })}
+      <span className="w-px self-stretch bg-slate-200 mx-1" />
+      <span className="ui-caption text-slate-600">جهت</span>
+      {button({
+        title: 'چپ‌به‌راست: متن انتخاب‌شده (یا همهٔ متن) از چپ به راست نشان داده و چاپ شود، مثلاً ۶۰°C یا ۴۰kg با عدد در چپ؛ دوباره زدن برمی‌گرداند',
+        off,
+        onClick: () => use((v, s, e) => wrapDirection(v, s, e, 'ltr')),
+        children: <><span className="font-mono-num font-bold ui-caption">LTR</span>چپ‌به‌راست</>,
+      })}
+      {button({
+        title: 'راست‌به‌چپ: متن انتخاب‌شده (یا همهٔ متن) از راست به چپ نشان داده و چاپ شود؛ دوباره زدن برمی‌گرداند',
+        off,
+        onClick: () => use((v, s, e) => wrapDirection(v, s, e, 'rtl')),
+        children: <><span className="font-mono-num font-bold ui-caption">RTL</span>راست‌به‌چپ</>,
+      })}
+      <span className="w-px self-stretch bg-slate-200 mx-1" />
+      <span className="ui-caption text-slate-600">نماد</span>
+      {SYMBOLS.map(([symbol, name]) =>
+        button({ key: symbol, title: `درج ${symbol} (${name}) در جای مکان‌نما`, ariaLabel: `درج ${symbol} (${name})`, off, ltr: true, onClick: () => use(insert(symbol)), children: symbol === '□' ? <span className="bpr-box" aria-hidden="true" /> : <span className="text-sm leading-none">{symbol}</span> })
+      )}
+      <span className="ms-auto ui-caption text-slate-600 truncate max-w-64" aria-live="polite">
+        {target?.kind ? (
+          <>
+            ویرایش در: <b className="text-brand-900">{toPersianDigits(target.label)}</b>
+          </>
+        ) : (
+          off
+        )}
+      </span>
+    </div>
+  );
+});
+
+/**
+ * Holds the editor's fields and the toolbar. `toolbarClassName` places the toolbar (sticky
+ * under the page header); the fields go in `children`. Focus target updates stay isolated inside
+ * `TextToolbar` so clicking between fields never re-renders the editor body.
+ */
+export function TextToolsProvider({
+  children,
+  toolbarClassName = '',
+  compactUntilTextFocus = false,
+}: {
+  children: React.ReactNode;
+  toolbarClassName?: string;
+  compactUntilTextFocus?: boolean;
+}) {
+  const storeRef = useRef<TargetStore | null>(null);
+  if (!storeRef.current) storeRef.current = createTargetStore();
+  const store = storeRef.current;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const offered = useRef(false);
+  const offer = useCallback((t: Target) => {
+    offered.current = true;
+    store.set(t);
+  }, [store]);
+  // A field that does not offer itself (an amount, a date, a choice) turns the toolbar off; the
+  // field's own handler runs first, so a field that did offer itself keeps it on
+  const onFocusCapture = useCallback((e: React.FocusEvent<HTMLDivElement>) => {
+    const el = e.target as HTMLElement;
+    if (el.closest('[data-text-toolbar]') || !el.matches('input, textarea, select')) return;
+    offered.current = false;
+    queueMicrotask(() => {
+      if (offered.current) return;
+      const name = el.getAttribute('aria-label') || (el as HTMLInputElement).placeholder || 'این خانه';
+      store.set({ label: name });
+    });
+  }, [store]);
+  const onBlur = useCallback((e: React.FocusEvent<HTMLDivElement>) => {
+    if (compactUntilTextFocus && !e.currentTarget.contains(e.relatedTarget)) store.set(null);
+  }, [compactUntilTextFocus, store]);
+
   return (
     <TextToolsContext.Provider value={offer}>
-      <div
-        ref={wrapRef}
-        onFocusCapture={onFocusCapture}
-        onBlur={(e) => {
-          if (compactUntilTextFocus && !e.currentTarget.contains(e.relatedTarget)) setTarget(null);
-        }}
-      >
-        <div
-          ref={toolbarRef}
-          role="toolbar"
-          aria-label="ابزار متن"
-          className={`flex flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-slate-300 bg-white px-2 py-1 shadow-sm ${toolbarClassName} ${compactUntilTextFocus && !kind ? 'max-xl:hidden' : ''}`}
-        >
-          <span className="ui-caption text-slate-600">متن</span>
-          {button({ title: 'زیرنویس: متن انتخاب‌شده پایین‌تر و کوچک‌تر چاپ شود (مثلاً H₂O)', off: scriptsOff, onClick: () => use(wrap('_')), children: <><Subscript className="w-3.5 h-3.5" />زیرنویس</> })}
-          {button({ title: 'بالانویس: متن انتخاب‌شده بالاتر و کوچک‌تر چاپ شود (مثلاً m³)', off: scriptsOff, onClick: () => use(wrap('^')), children: <><Superscript className="w-3.5 h-3.5" />بالانویس</> })}
-          <span className="w-px self-stretch bg-slate-200 mx-1" />
-          <span className="ui-caption text-slate-600">جهت</span>
-          {button({
-            title: 'چپ‌به‌راست: متن انتخاب‌شده (یا همهٔ متن) از چپ به راست نشان داده و چاپ شود، مثلاً ۶۰°C یا ۴۰kg با عدد در چپ؛ دوباره زدن برمی‌گرداند',
-            off,
-            onClick: () => use((v, s, e) => wrapDirection(v, s, e, 'ltr')),
-            children: <><span className="font-mono-num font-bold ui-caption">LTR</span>چپ‌به‌راست</>,
-          })}
-          {button({
-            title: 'راست‌به‌چپ: متن انتخاب‌شده (یا همهٔ متن) از راست به چپ نشان داده و چاپ شود؛ دوباره زدن برمی‌گرداند',
-            off,
-            onClick: () => use((v, s, e) => wrapDirection(v, s, e, 'rtl')),
-            children: <><span className="font-mono-num font-bold ui-caption">RTL</span>راست‌به‌چپ</>,
-          })}
-          <span className="w-px self-stretch bg-slate-200 mx-1" />
-          <span className="ui-caption text-slate-600">نماد</span>
-          {SYMBOLS.map(([symbol, name]) =>
-            button({ key: symbol, title: `درج ${symbol} (${name}) در جای مکان‌نما`, ariaLabel: `درج ${symbol} (${name})`, off, ltr: true, onClick: () => use(insert(symbol)), children: symbol === '□' ? <span className="bpr-box" aria-hidden="true" /> : <span className="text-sm leading-none">{symbol}</span> })
-          )}
-          <span className="mr-auto ui-caption text-slate-600 truncate max-w-64" aria-live="polite">
-            {target?.kind ? (
-              <>
-                ویرایش در: <b className="text-brand-900">{toPersianDigits(target.label)}</b>
-              </>
-            ) : (
-              off
-            )}
-          </span>
-        </div>
+      <div ref={wrapRef} onFocusCapture={onFocusCapture} onBlur={onBlur}>
+        <TextToolbar
+          store={store}
+          wrapRef={wrapRef}
+          toolbarClassName={toolbarClassName}
+          compactUntilTextFocus={compactUntilTextFocus}
+        />
         {children}
       </div>
     </TextToolsContext.Provider>

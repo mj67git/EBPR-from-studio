@@ -10,12 +10,12 @@ import { toPersianDigits } from '../../utils/pagination';
  */
 export function Timeline({ events }: { events: TimelineEvent[] }) {
   return (
-    <ol className="relative mr-1.5 border-r border-slate-200 space-y-3">
+    <ol className="relative ms-1.5 border-s border-slate-200 space-y-3">
       {events.map((e, i) => (
-        <li key={i} className="relative pr-4">
+        <li key={i} className="relative ps-4">
           <span
             aria-hidden="true"
-            className={`absolute -right-[5px] top-1.5 w-2.5 h-2.5 rounded-full ${
+            className={`absolute -start-[5px] top-1.5 w-2.5 h-2.5 rounded-full ${
               e.late ? 'bg-white ring-2 ring-red-600' : e.planned ? 'bg-white ring-1 ring-slate-400' : 'bg-brand-600'
             }`}
           />
@@ -48,7 +48,7 @@ export function RecordHistory({ events }: { events: TimelineEvent[] }) {
         سوابق این رکورد
         <span className="text-xs font-normal text-slate-600">{toPersianDigits(events.length)} مرحله</span>
         {late > 0 && <span className="chip chip-danger">{toPersianDigits(late)} دیرکرد</span>}
-        <ChevronDown className="w-4 h-4 mr-auto transition-transform group-open:rotate-180" aria-hidden="true" />
+        <ChevronDown className="w-4 h-4 ms-auto transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <div className="mt-3">
         <Timeline events={events} />

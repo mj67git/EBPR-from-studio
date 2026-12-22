@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   MessageSquareWarning,
   Printer,
+  RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
   Timer,
@@ -79,7 +80,7 @@ import { routeHash } from '../domain/route';
 import type { BprProduct, MasterBatchRecord, ProductionUnitId } from '../types/bpr';
 import { toPersianDigits } from '../utils/pagination';
 import { SHAMSI_MONTHS } from '../utils/shamsiDate';
-import { BarList, ChartCard, type ChartForm, ChartToggle, ColumnChart, CRITICAL, DonutChart, hasTrend, LineChart, MUTED, SERIES_COLORS, StackedBars, STATUS_FILL, YieldChart } from './charts/Charts';
+import { BarList, ChartCard, type ChartForm, ChartToggle, ColumnChart, CRITICAL, DonutChart, hasTrend, LineChart, MUTED, SERIES_COLORS, StackedBars, STATUS_BLUES, STATUS_FILL, STEP_BLUES, YieldChart } from './charts/Charts';
 import { foldParts } from '../domain/chartParts';
 import { usePeriodFilter } from './PeriodFilter';
 import { PageHeader } from './ui/PageHeader';
@@ -99,21 +100,15 @@ const dayFa = (day: number) => {
   return toPersianDigits(`${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`);
 };
 
-/**
- * Ordered steps (lifecycle, age bands, request status) in one blue, light to dark; what is finished
- * and only kept for the record in gray. Validated with the dataviz palette validator (--ordinal).
- */
-const STEP_BLUES = ['#86b6ef', '#5598e7', '#2a78d6', '#1c5cab', '#104281'];
-const STATUS_BLUES = ['#86b6ef', '#3987e5', '#1c5cab'];
-
 /** Where a figure leads: a screen of the app, or none for an account that cannot open it */
 type Href = string | undefined;
 
 const KPI_TONES = {
+  neutral: { circle: 'bg-slate-100 text-slate-600', link: 'text-brand-700 hover:text-brand-800' },
   blue: { circle: 'bg-brand-50 text-brand-600', link: 'text-brand-700 hover:text-brand-800' },
-  amber: { circle: 'bg-amber-50 text-amber-600', link: 'text-amber-800 hover:text-amber-900' },
-  green: { circle: 'bg-emerald-50 text-emerald-600', link: 'text-emerald-800 hover:text-emerald-900' },
-  red: { circle: 'bg-red-50 text-red-600', link: 'text-red-700 hover:text-red-800' },
+  amber: { circle: 'bg-amber-50 text-amber-700', link: 'text-amber-800 hover:text-amber-900' },
+  green: { circle: 'bg-emerald-50 text-emerald-700', link: 'text-emerald-800 hover:text-emerald-900' },
+  red: { circle: 'bg-red-50 text-red-700', link: 'text-red-700 hover:text-red-800' },
 } as const;
 type KpiTone = keyof typeof KPI_TONES;
 
@@ -127,10 +122,9 @@ function KpiCard({
   href,
   onOpen,
   linkLabel,
-  priority = false,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   note?: string;
   icon: React.ComponentType<{ className?: string }>;
   tone: KpiTone;
@@ -139,20 +133,19 @@ function KpiCard({
   /** Or a place on this page */
   onOpen?: () => void;
   linkLabel: string;
-  priority?: boolean;
 }) {
   const t = KPI_TONES[tone];
   const link = `touch-hit no-print inline-flex items-center gap-1 text-sm font-semibold cursor-pointer ${t.link}`;
   return (
-    <section className={`card min-w-0 p-3 sm:p-4 flex flex-col gap-2 ${priority ? 'border-brand-200 bg-brand-50/60' : ''}`} aria-label={label}>
+    <section className="card min-w-0 p-3 sm:p-4 flex flex-col gap-2" aria-label={label}>
       <div className="flex items-center gap-2">
         <span className={`grid place-items-center w-7 h-7 rounded-lg shrink-0 ${t.circle}`} aria-hidden="true">
           <Icon className="w-4 h-4" />
         </span>
         <h3 className="text-xs sm:text-sm font-semibold text-slate-800">{label}</h3>
       </div>
-      <p className="text-2xl sm:text-3xl font-extrabold font-mono-num leading-none text-brand-900">
-        <CountUp name={label} text={value} />
+      <p className="text-2xl sm:text-3xl font-bold font-mono-num leading-none text-brand-900">
+        {typeof value === 'string' ? <CountUp name={label} text={value} /> : value}
       </p>
       {note && <p className="text-xs text-slate-600">{note}</p>}
       {href ? (
@@ -220,8 +213,8 @@ function IndicatorTile({ icon: Icon, label, value, note, href }: { icon: React.C
 const Figure = ({ label, value, tone, note }: { label: string; value: React.ReactNode; tone?: 'warning' | 'danger'; note?: string }) => (
   <div className="min-w-0">
     <div className="ui-caption text-slate-600">{label}</div>
-    <div className={`text-xl font-semibold font-mono-num leading-tight ${tone === 'warning' ? 'text-amber-800' : tone === 'danger' ? 'text-red-800' : 'text-slate-900'}`}>{value}</div>
-    {note && <div className="text-xs text-slate-500">{note}</div>}
+    <div className={`text-xl font-bold font-mono-num leading-tight ${tone === 'warning' ? 'text-amber-800' : tone === 'danger' ? 'text-red-800' : 'text-slate-900'}`}>{value}</div>
+    {note && <div className="text-xs text-slate-600">{note}</div>}
   </div>
 );
 
@@ -229,35 +222,125 @@ const Figure = ({ label, value, tone, note }: { label: string; value: React.Reac
 function DrillList({ title, batches, onOpen, onClose }: { title: string; batches: BprProduct[]; onOpen?: (id: string) => void; onClose: () => void }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50/60">
-      <div className="flex items-center justify-between px-3 py-1.5 text-xs font-bold text-slate-700">
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-bold text-slate-700">
         <span>
           {title} — {toPersianDigits(batches.length)} بچ
         </span>
-        <button type="button" onClick={onClose} className="p-1 text-slate-600 hover:text-slate-900" aria-label="بستن فهرست">
-          <X className="w-3.5 h-3.5" />
+        <button
+          type="button"
+          onClick={onClose}
+          className="grid place-items-center w-8 h-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+          aria-label="بستن فهرست"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
       <div className="max-h-56 overflow-y-auto">
-        <table className="w-full text-xs">
-          <tbody className="divide-y divide-slate-100 bg-white">
+        <table className="table-ui text-xs">
+          <thead className="sticky top-0 z-10">
+            <tr>
+              <th scope="col" className="text-start">شماره بچ</th>
+              <th scope="col" className="text-start">محصول</th>
+              <th scope="col" className="text-start">خط تولید</th>
+              <th scope="col" className="text-start">تاریخ صدور</th>
+              {onOpen && (
+                <th scope="col" className="text-end">
+                  <span className="sr-only">عملیات</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody className="bg-white">
             {batches.map((b) => (
               <tr key={b.id}>
-                <td className="p-2 font-mono-num font-normal" dir="ltr">
+                <td className="font-mono-num" dir="ltr">
                   {b.batchNo}
                 </td>
-                <td className="p-2">{b.nameFa}</td>
-                <td className="p-2 text-slate-600">{lineName(b.unitId)}</td>
-                <td className="p-2 font-mono-num text-slate-600">{b.issueDateFa}</td>
-                {onOpen && <td className="p-2 text-left">
-                  <button type="button" onClick={() => onOpen(b.id)} className="btn btn-sm btn-ghost">
-                    باز کردن
-                  </button>
-                </td>}
+                <td>{b.nameFa}</td>
+                <td className="text-slate-600">{lineName(b.unitId)}</td>
+                <td className="font-mono-num text-slate-600">{b.issueDateFa}</td>
+                {onOpen && (
+                  <td className="text-end">
+                    <button type="button" onClick={() => onOpen(b.id)} className="btn btn-sm btn-ghost">
+                      باز کردن
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Accessible mobile export menu with outside-click and Escape key dismissal */
+function ExportMenu({ busy, onExcel, onPrint }: { busy: boolean; onExcel: () => void; onPrint: () => void }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onOutside = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onOutside);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onOutside);
+    };
+  }, [open]);
+  return (
+    <div ref={wrapRef} className="relative sm:hidden no-print">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        disabled={busy}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="btn btn-secondary min-h-11"
+      >
+        <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+        خروجی
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            disabled={busy}
+            onClick={() => {
+              setOpen(false);
+              onExcel();
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 min-h-11 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            خروجی اکسل
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={busy}
+            onClick={() => {
+              setOpen(false);
+              onPrint();
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 min-h-11 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+          >
+            <Printer className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+            چاپ / PDF
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -275,12 +358,31 @@ const MoreLink = ({ href, children }: { href: Href; children: React.ReactNode })
     </a>
   ) : null;
 
+const SECTION_BADGE = {
+  neutral: 'bg-slate-100 text-slate-700',
+  ok: 'bg-emerald-50 text-emerald-800',
+  warning: 'bg-amber-50 text-amber-800',
+  danger: 'bg-red-50 text-red-800',
+} as const;
+
 /**
  * A part of the page: a quiet heading over its cards. A collapsible part starts folded, on any
  * screen, and its heading opens it; the viewer's choice is kept in this browser. Print always
  * shows it.
  */
-function Section({ title, scope, collapsible = false, children }: { title: string; scope?: string; collapsible?: boolean; children: React.ReactNode }) {
+function Section({
+  title,
+  scope,
+  badge,
+  collapsible = false,
+  children,
+}: {
+  title: string;
+  scope?: string;
+  badge?: { text: string; tone: keyof typeof SECTION_BADGE };
+  collapsible?: boolean;
+  children: React.ReactNode;
+}) {
   const stored = `dashboard.section.${title}`;
   const [open, setOpen] = useState(() => {
     try {
@@ -301,7 +403,7 @@ function Section({ title, scope, collapsible = false, children }: { title: strin
   const bodyId = useId();
   return (
     <section className="space-y-3" aria-label={title}>
-      <div className="flex items-baseline gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-bold text-slate-900">
           {collapsible ? (
             <button type="button" className="inline-flex items-center gap-1.5 min-h-11 cursor-pointer" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
@@ -315,6 +417,9 @@ function Section({ title, scope, collapsible = false, children }: { title: strin
             title
           )}
         </h2>
+        {badge && (!open || badge.tone === 'warning' || badge.tone === 'danger') && (
+          <span className={`chip h-6 px-2 text-xs font-semibold ${SECTION_BADGE[badge.tone]}`}>{badge.text}</span>
+        )}
         {scope && <span className="text-xs text-slate-600">{scope}</span>}
       </div>
       <div id={bodyId} className={`space-y-3 ${collapsible && !open ? 'hidden print:block' : ''}`}>
@@ -426,8 +531,6 @@ export function DashboardView({
   // A batch is issued until its controlled copy is printed and in production from then; not known until the copies arrive
   const firstPrinted = useMemo(() => (issuanceState.list ? firstPrints(issuanceState.list) : null), [issuanceState.list]);
   const steps = lifecycleSteps(scoped, range, today, alertDays, firstPrinted);
-  /** A figure that depends on the printed copies: a dash until they arrive */
-  const afterPrints = (n: number) => (printsReady ? fa(n) : '—');
   const inPeriod = batchesIn(scoped, range.from, range.to);
   const lines = linesWithBatches(inPeriod, line);
   const issued = issuedByLine(inPeriod, months, lines);
@@ -440,7 +543,19 @@ export function DashboardView({
   const kpiPrevAll = periodKpis(scoped, scopedIssuances, prev.from, prev.to);
   // Before the first record there is nothing to compare with, not a rise from zero
   const prevEmpty = kpiPrevAll.issued === 0 && kpiPrevAll.returned === 0 && kpiPrevAll.originals + kpiPrevAll.reprints === 0;
-  const before = (v: number | null, format: (n: number | null) => string = (n) => fa(n, 1)) => (prevEmpty ? 'دورهٔ قبل بدون داده' : `دورهٔ قبل: ${format(v)}`);
+  const formatDelta = (curr: number | null, prevVal: number | null, digits = 0, suffix = '') => {
+    if (prevEmpty || curr === null || prevVal === null) return '';
+    const diff = Number((curr - prevVal).toFixed(digits));
+    if (diff === 0) return ' (بدون تغییر)';
+    return ` (${diff > 0 ? '+' : '−'}${fa(Math.abs(diff), digits)}${suffix})`;
+  };
+  const before = (
+    v: number | null,
+    format: (n: number | null) => string = (n) => fa(n, 1),
+    curr?: number | null,
+    digits = 0,
+    suffix = ''
+  ) => (prevEmpty ? 'دورهٔ قبل بدون داده' : `دورهٔ قبل: ${format(v)}${curr !== undefined ? formatDelta(curr, v, digits, suffix) : ''}`);
   const prints = printsByMonth(scopedIssuances, months);
   const stage = stageDaysByLine(inPeriod, lines);
   const top = topProducts(inPeriod, 8);
@@ -477,18 +592,14 @@ export function DashboardView({
             : stepHref(steps.find((st) => st.id === key)!);
   /** The most crowded parts of the inbox */
   const inboxTop = inboxSections.filter((sec) => sec.id !== 'WAITING_ON_OTHERS' && sec.items.length > 0).sort((x, y) => y.items.length - x.items.length).slice(0, 3);
-  /** The issue trend card: the last months of the period (the viewer's choice), each named with its full year */
+  /** The issue trend card: the last months of the period, oldest on the right to newest on the left (matches all other charts) */
   const [trendMonths, setTrendMonths] = useState(6);
   const trendFrom = trendMonths === 0 ? 0 : Math.max(0, months.length - trendMonths);
-  // Newest month first, so it stands on the right with its value beside it (the reference layout)
-  const trendValues = issuedTotal.slice(trendFrom).reverse();
-  const trendLabels = months
-    .slice(trendFrom)
-    .map((m) => {
-      const j = jalaliOfDay(m.from);
-      return `${SHAMSI_MONTHS[j.jm - 1]?.name ?? ''} ${toPersianDigits(j.jy)}`;
-    })
-    .reverse();
+  const trendValues = issuedTotal.slice(trendFrom);
+  const trendLabels = months.slice(trendFrom).map((m) => {
+    const j = jalaliOfDay(m.from);
+    return `${SHAMSI_MONTHS[j.jm - 1]?.name ?? ''} ${toPersianDigits(j.jy)}`;
+  });
   /** The latest batches issued in the scope, with where each is today */
   const recent = useMemo(
     () =>
@@ -624,6 +735,9 @@ export function DashboardView({
       })
     );
   };
+  const hasActiveFilters = line !== 'ALL' || product !== 'ALL' || period.kind !== 'LAST12';
+  const resetFilters = () => setFilters({ line: null, product: null, yp: null, p: null, y: null, q: null, m: null, from: null, to: null });
+
   /** Prints the page as it is, on A4 with its own margins (index.css: print-report) */
   const printReport = () => {
     flushSync(() => setPrintedAt(new Date()));
@@ -653,12 +767,43 @@ export function DashboardView({
               {range.label}، {scopeLine}، وضعیت‌ها تا امروز {dayFa(today)}
             </>
           }
+          actions={
+            <>
+              <div className="hidden sm:flex items-center gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={() => exporter.run('XLSX', scopeLabel, exportExcel)}
+                  disabled={!!exporter.busy}
+                  className="btn btn-secondary"
+                  title="فایل اکسل (xlsx): شاخص‌ها و جدول هر نمودار در یک برگه"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                  خروجی اکسل
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exporter.run('PDF', scopeLabel, printReport)}
+                  disabled={!!exporter.busy}
+                  className="btn btn-secondary"
+                  title="نسخهٔ چاپی یا PDF برای جلسهٔ بازنگری مدیریت"
+                >
+                  <Printer className="w-4 h-4" aria-hidden="true" />
+                  چاپ / PDF
+                </button>
+              </div>
+              <ExportMenu
+                busy={!!exporter.busy}
+                onExcel={() => exporter.run('XLSX', scopeLabel, exportExcel)}
+                onPrint={() => exporter.run('PDF', scopeLabel, printReport)}
+              />
+            </>
+          }
         />
         {/* Filters are kept in the address and summarized in one line on phones. */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="sm:hidden no-print card w-full min-h-11 px-3 flex items-center gap-2 text-sm text-right cursor-pointer"
+            className="sm:hidden no-print card w-full min-h-11 px-3 flex items-center gap-2 text-sm text-start cursor-pointer"
             aria-expanded={filtersOpen}
             aria-controls="dashboard-filters"
             onClick={() => setFiltersOpen((o) => !o)}
@@ -672,14 +817,18 @@ export function DashboardView({
           </button>
           <div
             id="dashboard-filters"
-            className={`no-print flex flex-wrap items-end gap-2 text-sm sm:[&_.label]:sr-only max-sm:w-full max-sm:gap-3 max-sm:p-3 max-sm:bg-white max-sm:border max-sm:border-slate-200 max-sm:rounded-xl ${filtersOpen ? '' : 'max-sm:hidden'}`}
+            className={`no-print w-full flex flex-wrap items-end gap-2 sm:gap-3 text-sm max-sm:p-3 max-sm:bg-white max-sm:border max-sm:border-slate-200 max-sm:rounded-xl ${filtersOpen ? '' : 'max-sm:hidden'}`}
           >
-            <div className="flex w-full flex-wrap items-end gap-2 [&_[role=radiogroup]]:flex-wrap">
+            <div className="flex flex-wrap items-end gap-2 [&_[role=radiogroup]]:flex-wrap">
               {controls}
             </div>
             <label className="space-y-1">
               <span className="label">خط تولید</span>
-              <select value={line} onChange={(e) => setFilters({ line: e.target.value === 'ALL' ? null : e.target.value, product: null, yp: null })} className="field h-8 w-40">
+              <select
+                value={line}
+                onChange={(e) => setFilters({ line: e.target.value === 'ALL' ? null : e.target.value, product: null, yp: null })}
+                className="field h-9 pointer-coarse:min-h-11 w-40 text-sm"
+              >
                 <option value="ALL">همهٔ خطوط</option>
                 {visibleUnits.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -690,7 +839,11 @@ export function DashboardView({
             </label>
             <label className="space-y-1">
               <span className="label">محصول</span>
-              <select value={product} onChange={(e) => setFilters({ product: e.target.value === 'ALL' ? null : e.target.value, yp: null })} className="field h-8 w-56">
+              <select
+                value={product}
+                onChange={(e) => setFilters({ product: e.target.value === 'ALL' ? null : e.target.value, yp: null })}
+                className="field h-9 pointer-coarse:min-h-11 w-52 sm:w-56 text-sm"
+              >
                 <option value="ALL">همهٔ محصولات</option>
                 {products.map(([id, name]) => (
                   <option key={id} value={id}>
@@ -699,32 +852,17 @@ export function DashboardView({
                 ))}
               </select>
             </label>
-            <div className="hidden sm:flex items-center gap-2">
-              <button type="button" onClick={() => exporter.run('XLSX', scopeLabel, exportExcel)} disabled={!!exporter.busy} className="btn btn-secondary no-print" title="فایل اکسل (xlsx): شاخص‌ها و جدول هر نمودار در یک برگه">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-                خروجی اکسل
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="btn btn-ghost h-9 pointer-coarse:min-h-11 text-xs font-semibold text-slate-700"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                پاک کردن فیلترها
               </button>
-              <button type="button" onClick={() => exporter.run('PDF', scopeLabel, printReport)} disabled={!!exporter.busy} className="btn btn-secondary no-print" title="نسخهٔ چاپی یا PDF برای جلسهٔ بازنگری مدیریت">
-                <Printer className="w-4 h-4" />
-                چاپ / PDF
-              </button>
-            </div>
+            )}
           </div>
-          <details className="no-print sm:hidden">
-            <summary className="btn btn-secondary btn-sm list-none">
-              <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
-              خروجی گزارش
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            </summary>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => exporter.run('XLSX', scopeLabel, exportExcel)} disabled={!!exporter.busy} className="btn btn-secondary btn-sm">
-                خروجی اکسل
-              </button>
-              <button type="button" onClick={() => exporter.run('PDF', scopeLabel, printReport)} disabled={!!exporter.busy} className="btn btn-secondary btn-sm">
-                چاپ / PDF
-              </button>
-            </div>
-          </details>
         </div>
         {exporter.notice}
         {issuanceState.error && (
@@ -741,24 +879,23 @@ export function DashboardView({
       </div>
 
       {/* Today at a glance: four figures, each leading to its list */}
-      <section aria-label="امروز" className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+      <section aria-labelledby="today-heading" className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <h2 id="today-heading" className="sr-only">خلاصهٔ امروز</h2>
         <KpiCard
           label="منتظر اقدام شما"
-          priority
-          value={inboxReady ? fa(inbox.count) : '—'}
-          note={!inboxReady ? 'شمار کارتابل در دسترس نیست' : inbox.count ? `${fa(inboxSections.filter((sec) => sec.id !== 'WAITING_ON_OTHERS' && sec.items.length > 0).length)} بخش کارتابل` : 'کارتابل شما خالی است'}
+          value={inboxReady ? fa(inbox.count) : <span className="inline-block skeleton h-7 w-12 align-middle" aria-label="در حال دریافت" />}
+          note={!inboxReady ? 'در حال دریافت شمار کارتابل…' : inbox.count ? `${fa(inboxSections.filter((sec) => sec.id !== 'WAITING_ON_OTHERS' && sec.items.length > 0).length)} بخش کارتابل` : 'کارتابل شما خالی است'}
           icon={Clock}
-          tone="amber"
+          tone={inboxReady && inbox.count > 0 ? 'amber' : 'neutral'}
           href={mayOpen('UNITS_PORTAL') ? routeHash({ view: 'UNITS_PORTAL' }) : undefined}
           linkLabel="مشاهدهٔ موارد"
         />
         <KpiCard
           label="نیازمند پیگیری"
-          priority={attention.length > 0}
-          value={afterPrints(attention.reduce((n, a) => n + a.count, 0))}
-          note={!printsReady ? 'شمارش چاپ و تولید هنوز کامل نیست' : attention.length ? `${fa(attention.length)} نوع کار` : 'موردی برای پیگیری نیست'}
+          value={printsReady ? fa(attention.reduce((n, a) => n + a.count, 0)) : <span className="inline-block skeleton h-7 w-12 align-middle" aria-label="در حال دریافت" />}
+          note={!printsReady ? 'در حال دریافت آمار چاپ و تولید…' : attention.length ? `${fa(attention.length)} نوع کار` : 'موردی برای پیگیری نیست'}
           icon={attention.length ? AlertCircle : printsReady ? CheckCircle2 : Clock}
-          tone={attention.some((a) => a.tone === 'danger') ? 'red' : attention.length ? 'amber' : printsReady ? 'green' : 'blue'}
+          tone={attention.some((a) => a.tone === 'danger') ? 'red' : attention.length ? 'amber' : printsReady ? 'green' : 'neutral'}
           onOpen={() => {
             const target = document.getElementById('attention-title');
             target?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
@@ -768,7 +905,7 @@ export function DashboardView({
         />
         <KpiCard
           label="بچ‌رکورد در چرخهٔ عمر"
-          value={afterPrints(steps.reduce((n, st) => n + st.now, 0))}
+          value={printsReady ? fa(steps.reduce((n, st) => n + st.now, 0)) : <span className="inline-block skeleton h-7 w-12 align-middle" aria-label="در حال دریافت" />}
           note="از صدور تا امحا، امروز"
           icon={Layers}
           tone="blue"
@@ -778,9 +915,9 @@ export function DashboardView({
         <KpiCard
           label="بچ صادرشده در دوره"
           value={fa(kpi.issued)}
-          note={`${range.label}، ${before(kpiPrevAll.issued, (n) => fa(n))}`}
-          icon={CheckCircle2}
-          tone="green"
+          note={`${range.label}، ${before(kpiPrevAll.issued, (n) => fa(n), kpi.issued, 0)}`}
+          icon={FileText}
+          tone="neutral"
           href={mayOpen('BATCH_LIST') ? routeHash({ view: 'BATCH_LIST' }) : undefined}
           linkLabel="مشاهدهٔ فهرست"
         />
@@ -788,9 +925,9 @@ export function DashboardView({
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-4 items-stretch">
         {/* What is late (each item leads to its list), then the busiest parts of the user's inbox */}
-        <section aria-labelledby="attention-title" className="card border-brand-200 p-4 sm:p-5 space-y-3">
+        <section aria-labelledby="attention-title" className="card p-4 sm:p-5 flex flex-col gap-3">
           <h2 id="attention-title" tabIndex={-1} className="scroll-mt-20 flex items-center gap-2 text-base font-bold text-slate-900 outline-none">
-            <Zap className="w-5 h-5 text-amber-500" aria-hidden="true" />
+            <Zap className={`w-5 h-5 ${attention.length ? 'text-amber-600' : 'text-slate-600'}`} aria-hidden="true" />
             اقدامات مورد نیاز
           </h2>
           {attention.length ? (
@@ -833,7 +970,7 @@ export function DashboardView({
             </div>
           )}
           {mayOpen('UNITS_PORTAL') && (
-            <a href={routeHash({ view: 'UNITS_PORTAL' })} className="btn btn-primary w-full no-print">
+            <a href={routeHash({ view: 'UNITS_PORTAL' })} className="btn btn-primary w-full mt-auto no-print">
               مشاهدهٔ کارتابل
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </a>
@@ -841,15 +978,16 @@ export function DashboardView({
         </section>
 
         <ChartCard
+          headingLevel="h2"
           className="min-w-0"
           title="روند صدور ماهانه"
-          subtitle={trendFrom === 0 ? range.label : `${fa(trendMonths)} ماه آخر ${range.label}، جمع: ${fa(trendValues.reduce((n, v) => n + v, 0))} بچ`}
+          subtitle={`${trendFrom === 0 ? range.label : `${fa(trendMonths)} ماه آخر ${range.label}`}، جمع: ${fa(trendValues.reduce((n, v) => n + v, 0))} بچ (قدیمی‌ترین تا جدیدترین از راست به چپ)`}
           table={{ headers: ['ماه', 'بچ صادرشده'], rows: trendLabels.map((m, i) => [m, trendValues[i]]) }}
           actions={
             months.length > 3 && (
               <label className="no-print shrink-0">
                 <span className="sr-only">بازهٔ نمودار</span>
-                <select value={trendMonths} onChange={(e) => setTrendMonths(Number(e.target.value))} className="field h-8 w-auto rounded-full pl-8 text-sm">
+                <select value={trendMonths} onChange={(e) => setTrendMonths(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-auto rounded-lg pe-8 text-sm">
                   {[3, 6, 12]
                     .filter((n) => n < months.length)
                     .map((n) => (
@@ -869,12 +1007,13 @@ export function DashboardView({
             height={250}
             emptyText="در این ماه‌ها بچی صادر نشده است."
             series={[{ key: 'issued', label: 'بچ صادرشده', color: SERIES_COLORS[0], values: trendValues }]}
-            callout={trendValues.length ? { index: 0, text: `${fa(trendValues[0])} بچ` } : undefined}
+            callout={trendValues.length ? { index: trendValues.length - 1, text: `${fa(trendValues[trendValues.length - 1])} بچ` } : undefined}
           />
         </ChartCard>
       </div>
 
       <ChartCard
+        headingLevel="h2"
         title="چرخهٔ عمر بچ‌رکوردها"
         subtitle={`وضعیت امروز به تفکیک مرحله، با آمار ${range.label}`}
         table={{
@@ -892,9 +1031,9 @@ export function DashboardView({
                   {s.titleFa}
                   {href && <ArrowLeft className="w-3.5 h-3.5 text-brand-600 shrink-0 no-print" aria-hidden="true" />}
                 </span>
-                <span className="block mt-2 text-2xl font-semibold font-mono-num text-slate-900 leading-none">{stageKnown(s.id) ? fa(s.now) : '—'}</span>
-                <span className="block mt-1 text-[13px] text-slate-600 leading-5">{s.nowFa}</span>
-                <span className="block mt-2 text-[13px] text-slate-600">
+                <span className="block mt-2 text-2xl font-bold font-mono-num text-slate-900 leading-none">{stageKnown(s.id) ? fa(s.now) : '—'}</span>
+                <span className="block mt-1 text-xs text-slate-600 leading-5">{s.nowFa}</span>
+                <span className="block mt-2 text-xs text-slate-600">
                   {s.inPeriodFa ? (
                     <>
                       {s.inPeriodFa}: <span className="font-mono-num font-bold text-slate-900">{fa(s.inPeriod)}</span>
@@ -927,12 +1066,12 @@ export function DashboardView({
         </ol>
       </ChartCard>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* The outcome of the period: quality of the records returned and how long they took, and the open registers */}
-        <section aria-labelledby="indicators-title" className="card p-4 space-y-3 self-start print:h-full">
+        <section aria-labelledby="indicators-title" className="card p-4 flex flex-col gap-3 h-full">
           <div>
             <h2 id="indicators-title" className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <BarChart3 className="w-5 h-5 text-emerald-600" aria-hidden="true" />
+              <BarChart3 className="w-5 h-5 text-brand-600" aria-hidden="true" />
               شاخص‌های کلیدی
             </h2>
             <p className="text-xs text-slate-600">
@@ -940,22 +1079,22 @@ export function DashboardView({
               {prev.partial ? ' (همین تعداد روز)' : ''}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <IndicatorTile icon={AlertTriangle} label="نرخ انحراف (از برگشتی‌ها)" value={pct(kpi.deviationRate)} note={before(kpiPrevAll.deviationRate, pct)} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <IndicatorTile icon={AlertTriangle} label="نرخ انحراف (از برگشتی‌ها)" value={pct(kpi.deviationRate)} note={before(kpiPrevAll.deviationRate, pct, kpi.deviationRate, 1, '٪')} />
             {/* With no yield recorded the figure stays quiet and says why */}
             <IndicatorTile
               icon={Gauge}
               label="میانگین راندمان"
               value={kpi.avgYield === null ? '—' : pct(kpi.avgYield)}
-              note={kpi.avgYield === null ? 'راندمانی در این دوره ثبت نشده' : before(kpiPrevAll.avgYield, pct)}
+              note={kpi.avgYield === null ? 'راندمانی در این دوره ثبت نشده' : before(kpiPrevAll.avgYield, pct, kpi.avgYield, 1, '٪')}
             />
-            <IndicatorTile icon={Undo2} label="بچ‌رکورد برگشتی" value={fa(kpi.returned)} note={before(kpiPrevAll.returned, (n) => fa(n))} />
-            <IndicatorTile icon={Timer} label="میانگین روز تا برگشت" value={fa(kpi.avgDaysToReturn, 1)} note={before(kpiPrevAll.avgDaysToReturn)} />
+            <IndicatorTile icon={Undo2} label="بچ‌رکورد برگشتی" value={fa(kpi.returned)} note={before(kpiPrevAll.returned, (n) => fa(n), kpi.returned, 0)} />
+            <IndicatorTile icon={Timer} label="میانگین روز تا برگشت" value={fa(kpi.avgDaysToReturn, 1)} note={before(kpiPrevAll.avgDaysToReturn, (n) => fa(n, 1), kpi.avgDaysToReturn, 1)} />
             <IndicatorTile icon={MessageSquareWarning} label="شکایت باز" value={fa(complaint.openNow)} note="وضعیت فعلی شکایات" href={listHref('COMPLAINTS')} />
             <IndicatorTile icon={ClipboardList} label="درخواست تغییر باز" value={fa(change.openNow)} note="وضعیت فعلی درخواست‌ها" href={listHref('CHANGE_REQUESTS')} />
           </div>
           {(kpi.returnedUndated > 0 || kpi.deviationsInProduction > 0) && (
-            <p className="flex items-start gap-1 text-xs font-semibold text-amber-800">
+            <p className="flex items-start gap-1 text-xs font-semibold text-amber-800 mt-auto">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 {[
@@ -970,7 +1109,7 @@ export function DashboardView({
         </section>
 
         {/* The latest batches issued, with where each is today */}
-        <section aria-labelledby="recent-title" className="card p-4 space-y-3 h-full min-w-0">
+        <section aria-labelledby="recent-title" className="card p-4 flex flex-col gap-3 h-full min-w-0">
           <h2 id="recent-title" className="flex items-center gap-2 text-base font-bold text-slate-900">
             <FileText className="w-5 h-5 text-brand-600" aria-hidden="true" />
             بچ‌های اخیر
@@ -1013,25 +1152,24 @@ export function DashboardView({
             <p className="text-sm text-slate-600">بچی صادر نشده است.</p>
           )}
           {mayOpen('BATCH_LIST') && (
-            <a href={routeHash({ view: 'BATCH_LIST' })} className="touch-hit no-print inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
+            <a href={routeHash({ view: 'BATCH_LIST' })} className="touch-hit no-print mt-auto self-start inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
               مشاهدهٔ بچ‌ها
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </a>
           )}
         </section>
-
-        <ChartCard
-          className="lg:col-span-2 xl:col-span-1"
-          title="عملکرد خطوط تولید"
-          subtitle={`بچ صادرشده در ${range.label}، به تفکیک خط`}
-          table={{ headers: ['خط تولید', 'بچ صادرشده'], rows: lineTotals.map((r) => [r.label, r.value]) }}
-          empty={lineTotals.length ? undefined : 'در این دوره بچی صادر نشده است.'}
-        >
-          <BarList items={lineTotals} onSelect={drillLine} />
-        </ChartCard>
       </div>
 
-      <Section title="بچ‌رکوردها" scope={scopeLine} collapsible>
+      <Section
+        title="بچ‌رکوردها"
+        scope={scopeLine}
+        badge={
+          retention.counts.DUE > 0
+            ? { text: `${fa(retention.counts.DUE)} سررسید امحا`, tone: 'danger' }
+            : { text: `${fa(inPeriod.length)} بچ در دوره`, tone: 'neutral' }
+        }
+        collapsible
+      >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <ChartCard
             className="lg:col-span-7"
@@ -1073,7 +1211,7 @@ export function DashboardView({
             className="lg:col-span-5"
             title="انحراف و راندمان در هر ماه"
             empty={quality.returned.some((n) => n > 0) ? undefined : 'در این دوره بچ‌رکوردی برگشت نشده است.'}
-            subtitle="بچ‌رکوردهای برگشتی هر ماه (خاکستری) و از آن‌ها چند انحراف یا راندمان خارج از محدوده داشته‌اند؛ نرخ دوره در «شاخص‌های دوره» است"
+            subtitle="بچ‌رکوردهای برگشتی هر ماه (خاکستری) و از آن‌ها چند انحراف یا راندمان خارج از محدوده داشته‌اند؛ نرخ دوره در «شاخص‌های کلیدی» است"
             legend={[
               { label: 'برگشتی', color: MUTED },
               { label: 'انحراف', color: SERIES_COLORS[1] },
@@ -1115,7 +1253,7 @@ export function DashboardView({
           {yieldCandidates.length > 0 && (
             <label className="flex items-center gap-2 text-xs">
               <span className="text-slate-600">محصول:</span>
-              <select value={yieldId} onChange={(e) => onParams({ yp: e.target.value })} className="field h-8 w-64">
+              <select value={yieldId} onChange={(e) => onParams({ yp: e.target.value })} className="field h-9 pointer-coarse:min-h-11 w-64 text-sm">
                 {yieldCandidates.map(([id, { name, n }]) => (
                   <option key={id} value={id}>
                     {name} ({fa(n)} بچ)
@@ -1150,7 +1288,7 @@ export function DashboardView({
               <>
                 <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 px-3 py-2">
                   <Figure label="نسخهٔ اصلی در دوره" value={fa(kpi.originals)} />
-                  <Figure label="چاپ مجدد در دوره" value={fa(kpi.reprints)} note={before(kpiPrevAll.reprints, (n) => fa(n))} />
+                  <Figure label="چاپ مجدد در دوره" value={fa(kpi.reprints)} note={before(kpiPrevAll.reprints, (n) => fa(n), kpi.reprints, 0)} />
                 </div>
                 {hasTrend(prints.originals.map((n, i) => n + prints.reprints[i])) ? (
                   <ColumnChart
@@ -1252,7 +1390,15 @@ export function DashboardView({
         </div>
       </Section>
 
-      <Section title="کیفیت" collapsible>
+      <Section
+        title="کیفیت"
+        badge={
+          complaint.overdueNow + change.overdueNow > 0
+            ? { text: `${fa(complaint.overdueNow + change.overdueNow)} دیرکرد باز`, tone: 'warning' }
+            : { text: `${fa(complaint.total)} شکایت · ${fa(change.total)} درخواست`, tone: 'neutral' }
+        }
+        collapsible
+      >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <ChartCard
             title="شکایات مشتری"
@@ -1261,7 +1407,7 @@ export function DashboardView({
             footer={<MoreLink href={listHref('COMPLAINTS')}>فهرست شکایات</MoreLink>}
           >
             <div className="grid grid-cols-3 gap-3 rounded-lg bg-slate-50 px-3 py-2">
-              <Figure label="دریافت در دوره" value={fa(complaint.total)} note={prevEmpty ? undefined : `دورهٔ قبل: ${fa(complaintsBefore)}`} />
+              <Figure label="دریافت در دوره" value={fa(complaint.total)} note={prevEmpty ? undefined : `دورهٔ قبل: ${fa(complaintsBefore)}${formatDelta(complaint.total, complaintsBefore, 0)}`} />
               <Figure label="وارد (تأیید کمیته)" value={fa(complaint.valid)} />
               <Figure label="بسته‌شده" value={pct(complaint.closedShare)} />
             </div>
@@ -1269,7 +1415,7 @@ export function DashboardView({
               <p className="text-xs text-slate-600">{fa(withoutBatchInPeriod)} شکایت بدون بچ در این دوره، خارج از فیلتر خط و محصول (در عددهای بالا نیامده)</p>
             )}
             {complaint.closedShare !== null && (
-              <div className="space-y-1" role="img" aria-label={`${fa(complaint.closed)} از ${fa(complaint.total)} شکایت دورهٔ بسته شده است`}>
+              <div className="space-y-1" role="img" aria-label={`${fa(complaint.closed)} از ${fa(complaint.total)} شکایت دوره بسته شده است`}>
                 <div className="h-2 rounded-full bg-slate-100 overflow-hidden flex" dir="rtl">
                   <div className="h-full rounded-full" style={{ width: `${complaint.closedShare}%`, background: SERIES_COLORS[0] }} />
                 </div>
@@ -1303,15 +1449,23 @@ export function DashboardView({
               summaryTitle="وضعیت درخواست‌های دوره"
               centerLabel="درخواست دوره"
               centerValue={null}
+              size={hasTrend(change.registered) ? 148 : 176}
               emptyText="در این دوره درخواستی ثبت نشده است."
               onSelect={mayOpen('CHANGE_REQUESTS') ? (groupId) => setDrill({ chart: 'requests', groupId }) : undefined}
               segments={CHANGE_STATUS_GROUPS.map((g, i) => ({ key: g.id, label: g.titleFa, value: change.byStatus[i], color: i < 3 ? STATUS_BLUES[i] : MUTED }))}
             />
             {requestGroup && mayOpen('CHANGE_REQUESTS') && (
               <div className="no-print rounded-lg border border-slate-200 p-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-semibold">درخواست‌های دوره، {requestGroup.titleFa}</h4>
-                  <button type="button" className="btn btn-sm btn-ghost" aria-label="بستن فهرست" onClick={() => setDrill(null)}><X className="size-4" /></button>
+                  <button
+                    type="button"
+                    className="grid place-items-center w-8 h-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+                    aria-label="بستن فهرست"
+                    onClick={() => setDrill(null)}
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
                 <ul className="max-h-56 overflow-y-auto divide-y divide-slate-100">
                   {requestsRegisteredIn(requests, range).filter((r) => requestGroup.statuses.includes(r.status)).map((r) => (
@@ -1343,7 +1497,20 @@ export function DashboardView({
         </div>
       </Section>
 
-      {canAudit && <Section title="سامانه" collapsible>
+      {canAudit && (
+        <Section
+          title="سامانه"
+          badge={
+            audit.error
+              ? { text: 'خطا در دریافت', tone: 'warning' }
+              : !audit.data
+                ? { text: 'در حال بررسی', tone: 'neutral' }
+                : audit.data.chain.ok
+                  ? { text: 'زنجیرهٔ ممیزی سالم', tone: 'ok' }
+                  : { text: 'زنجیرهٔ ممیزی شکسته!', tone: 'danger' }
+          }
+          collapsible
+        >
         <div className="grid grid-cols-1 gap-4">
 
           <ChartCard
@@ -1388,7 +1555,8 @@ export function DashboardView({
             )}
           </ChartCard>
         </div>
-      </Section>}
+      </Section>
+      )}
     </div>
   );
 }

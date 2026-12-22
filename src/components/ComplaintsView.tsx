@@ -260,7 +260,7 @@ export function ComplaintsView({
         actions={
           canManage && (
             <button type="button" className="btn btn-primary" onClick={() => setRegistering(true)}>
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" aria-hidden="true" />
               ثبت شکایت جدید
             </button>
           )
@@ -272,8 +272,8 @@ export function ComplaintsView({
           <span>
             شکایات بچ <span className="font-mono-num font-bold" dir="ltr">{filterBatch?.batchNo ?? ''}</span>
           </span>
-          <button type="button" className="btn btn-sm btn-ghost px-2 mr-auto" onClick={onClearBatchFilter}>
-            <X className="w-3.5 h-3.5" />
+          <button type="button" className="btn btn-sm btn-ghost px-2 ms-auto" onClick={onClearBatchFilter}>
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
             همهٔ شکایات
           </button>
         </div>
@@ -324,7 +324,7 @@ export function ComplaintsView({
               compact
               action={
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setQuery(''); setStatusFilter(''); }}>
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                   پاک کردن جستجو و فیلتر
                 </button>
               }
@@ -339,7 +339,7 @@ export function ComplaintsView({
                 const x = cellsOf(c, true);
                 return (
                   <li key={c.id}>
-                    <button type="button" onClick={() => setEditingId(c.id)} className="w-full text-right p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
+                    <button type="button" onClick={() => setEditingId(c.id)} className="w-full text-start p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
                       <span className="flex items-start justify-between gap-2">
                         <span className="font-mono-num font-bold whitespace-nowrap shrink-0" dir="ltr">
                           {c.complaintNo}

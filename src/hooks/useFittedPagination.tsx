@@ -8,6 +8,7 @@ import {
   planFitAdjustment,
   preserveChunkLimits,
   rowsToFree,
+  verifiedPrefixBefore,
 } from '../utils/pageFit';
 import { calculateBprPagination, ChunkLimits } from '../utils/pagination';
 
@@ -46,6 +47,8 @@ interface FitState {
   settledLimits: ChunkLimits;
   /** Pages strictly before this 1-based page number already passed measurement in this pass */
   verifiedBefore: number;
+  /** Snapshot of pages from the last FITTED pass so unaffected prefix pages can be skipped */
+  settledPages: BprPaginationResult['pages'];
   iterations: number;
   status: FitStatus;
 }
@@ -110,12 +113,13 @@ export function useFittedPagination(
     limits: {},
     settledLimits: {},
     verifiedBefore: 1,
+    settledPages: [],
     iterations: 0,
     status: { state: 'MEASURING' },
   }));
 
   // Any target document change (or late font load) starts a measurement pass.
-  // When editing the same document, preserve unaffected prefix limits and keep settledLimits for display.
+  // When editing the same document, preserve unaffected prefix limits and skip re-measuring verified prefix pages.
   let current = fit;
   if (fit.document !== measureDoc || fit.fontsVersion !== fontsVersion) {
     const sameDocId = fit.document.id === measureDoc.id;
@@ -123,12 +127,17 @@ export function useFittedPagination(
     const warmLimits = sameDocAndFonts
       ? preserveChunkLimits(fit.document, measureDoc, fit.settledLimits)
       : {};
+    const verifiedBefore =
+      sameDocAndFonts && fit.status.state === 'FITTED' && fit.settledPages.length > 0
+        ? verifiedPrefixBefore(fit.document, measureDoc, fit.settledPages)
+        : 1;
     current = {
       document: measureDoc,
       fontsVersion,
       limits: warmLimits,
       settledLimits: sameDocId ? fit.settledLimits : {},
-      verifiedBefore: 1,
+      verifiedBefore,
+      settledPages: sameDocAndFonts ? fit.settledPages : [],
       iterations: 0,
       status: { state: 'MEASURING' },
     };
@@ -214,6 +223,16 @@ export function useFittedPagination(
       return;
     }
 
+    // If every page was already verified strictly unchanged, finish immediately without mounting the probe
+    if (probePagesToMeasure.length === 0) {
+      setFit((prev) =>
+        prev.document === current.document && prev.fontsVersion === current.fontsVersion
+          ? { ...prev, settledLimits: prev.limits, settledPages: probePagination.pages, status: { state: 'FITTED' } }
+          : prev
+      );
+      return;
+    }
+
     const pageEls = Array.from(probeEl.querySelectorAll<HTMLElement>('.a4-page'));
     // Guard against an empty or partially mounted probe (never falsely mark FITTED when nothing was measured)
     if (pageEls.length === 0 || pageEls.length < probePagesToMeasure.length) {
@@ -240,12 +259,18 @@ export function useFittedPagination(
         return prev;
       }
       if (plan.kind === 'FITTED') {
-        return { ...prev, settledLimits: prev.limits, status: { state: 'FITTED' } };
+        return {
+          ...prev,
+          settledLimits: prev.limits,
+          settledPages: probePagination.pages,
+          status: { state: 'FITTED' },
+        };
       }
       if (plan.kind === 'UNFITTABLE' || prev.iterations >= MAX_FIT_ITERATIONS) {
         return {
           ...prev,
           settledLimits: prev.limits,
+          settledPages: probePagination.pages,
           status: {
             state: 'UNFITTABLE',
             pageNumbers: plan.kind === 'UNFITTABLE' ? plan.pageNumbers : overflowing,

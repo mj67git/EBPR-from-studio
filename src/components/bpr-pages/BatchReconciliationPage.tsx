@@ -232,9 +232,9 @@ export function BatchReconciliationPage({ kit }: { kit: PageKit }) {
             </table>
 
             <div className="border-t border-black bg-zinc-200/80 print:bg-zinc-200 p-1.5 flex items-center justify-between font-bold text-[10.5px]">
-              <span>{ov?.formula1 ?? '۱. بازده (٪) = (مقدار واقعی / مقدار استاندارد) × ۱۰۰'}</span>
+              <span>{ov?.formula1 ?? '۱. بازده (%) = (مقدار واقعی / مقدار استاندارد) × ۱۰۰'}</span>
               <span>
-                {ov?.formula2 ?? '۲. تطبیق بچ = [ (دریافتی A + مازاد E) − (مصرف شده B + قابل برگشت D + ضایعات C) ]'}
+                {ov?.formula2 ?? '۲. تطبیق بچ = [ (دریافتی A + مازاد E) - (مصرف شده B + قابل برگشت D + ضایعات C) ]'}
               </span>
             </div>
 

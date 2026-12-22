@@ -177,8 +177,17 @@ export function ImportPageEditor({
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const reviewOpenRef = useRef(false);
+  const reviewWrapRef = useRef<HTMLDivElement>(null);
   reviewOpenRef.current = reviewOpen;
   const [reviewAt, setReviewAt] = useState(0);
+  useEffect(() => {
+    if (!reviewOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (reviewWrapRef.current && !reviewWrapRef.current.contains(e.target as Node)) setReviewOpen(false);
+    };
+    window.document.addEventListener('mousedown', onPointerDown);
+    return () => window.document.removeEventListener('mousedown', onPointerDown);
+  }, [reviewOpen]);
   /** Goes to an open item: its page in view, its row or fixed page open in the editor */
   const goToItem = (index: number) => {
     if (review.length === 0) return;
@@ -198,38 +207,51 @@ export function ImportPageEditor({
           : { tab: item.area === 'bom' ? 'BOM' : item.area === 'extra' ? 'EXTRA' : 'STEPS', rowId: item.rowId }
     );
   };
+  const reviewElsRef = useRef<Element[]>([]);
+  const activeStepElsRef = useRef<HTMLElement[]>([]);
+
   // Rows with an open item are outlined on the pages (only re-run when review items or pages change)
   useEffect(() => {
+    for (const el of reviewElsRef.current) el.removeAttribute('data-review');
+    const next: Element[] = [];
     const root = pagesRef.current;
-    if (!root) return;
-    root.querySelectorAll('[data-review]').forEach((el) => el.removeAttribute('data-review'));
-    for (const item of review) {
-      if (!item.rowId) continue;
-      root.querySelectorAll(`[data-edit-ref="bom:${CSS.escape(item.rowId)}"], [data-edit-ref="step:${CSS.escape(item.rowId)}"]`).forEach((el) => {
-        if (el.getAttribute('data-review') !== 'error') el.setAttribute('data-review', item.level);
-      });
+    if (root && review.length > 0) {
+      for (const item of review) {
+        if (!item.rowId) continue;
+        const escaped = CSS.escape(item.rowId);
+        root.querySelectorAll(`[data-edit-ref="bom:${escaped}"], [data-edit-ref="step:${escaped}"]`).forEach((el) => {
+          if (el.getAttribute('data-review') !== 'error') el.setAttribute('data-review', item.level);
+          next.push(el);
+        });
+      }
     }
+    reviewElsRef.current = next;
   }, [review, pages]);
 
   // Two-way sync: opening a step in the editor highlights and scrolls its A4 row into view
   useEffect(() => {
+    for (const el of activeStepElsRef.current) el.classList.remove('editor-current');
+    const next: HTMLElement[] = [];
     const root = pagesRef.current;
-    if (!root) return;
-    root.querySelectorAll('.editor-current').forEach((el) => el.classList.remove('editor-current'));
-    if (!editingStepId || saved) return;
-    const rows = root.querySelectorAll<HTMLElement>(`[data-edit-ref="step:${CSS.escape(editingStepId)}"]`);
-    rows.forEach((el) => el.classList.add('editor-current'));
-    const first = rows[0];
-    if (first) {
-      const pg = Number(first.closest<HTMLElement>('.a4-page')?.dataset.pageNumber) || 0;
-      if (pg) setSelected(pg);
-      first.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    if (root && editingStepId && !saved) {
+      const rows = root.querySelectorAll<HTMLElement>(`[data-edit-ref="step:${CSS.escape(editingStepId)}"]`);
+      rows.forEach((el) => {
+        el.classList.add('editor-current');
+        next.push(el);
+      });
+      const first = rows[0];
+      if (first) {
+        const pg = Number(first.closest<HTMLElement>('.a4-page')?.dataset.pageNumber) || 0;
+        if (pg) setSelected(pg);
+        first.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+      }
     }
+    activeStepElsRef.current = next;
   }, [editingStepId, pages, saved]);
 
   const scrollToPage = useCallback((n: number) => {
     const el = window.document.getElementById(`${PAGE_PREFIX}${n}`);
-    el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }, []);
 
   const selectPage = useCallback(
@@ -280,6 +302,7 @@ export function ImportPageEditor({
 
   // A click on a page opens the editor of the row clicked, or of the page
   const onPageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(max-width: 767px)').matches) return;
     const target = e.target as HTMLElement;
     const pageEl = target.closest<HTMLElement>('.a4-page');
     if (!pageEl) return;
@@ -313,7 +336,7 @@ export function ImportPageEditor({
             aria-label={`صفحهٔ ${toPersianDigits(p.pageNumber)}: ${label}`}
             aria-current={isSelected ? 'page' : undefined}
             title={`صفحهٔ ${toPersianDigits(p.pageNumber)}: ${label}`}
-            className={`group shrink-0 md:shrink md:w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-right text-xs transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+            className={`group shrink-0 md:shrink md:w-full flex items-center gap-2 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 text-start text-xs transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
               isSelected
                 ? 'bg-brand-50 text-brand-900 font-bold ring-1 ring-inset ring-brand-200'
                 : isActive
@@ -322,7 +345,7 @@ export function ImportPageEditor({
             }`}
           >
             <span
-              className={`w-6 h-6 rounded text-[11px] font-mono-num flex items-center justify-center shrink-0 ${
+              className={`w-6 h-6 rounded text-xs font-mono-num flex items-center justify-center shrink-0 ${
                 isSelected
                   ? 'bg-brand-700 text-white font-bold'
                   : isActive
@@ -337,7 +360,7 @@ export function ImportPageEditor({
             </span>
             {issue && (
               <span
-                className={`chip shrink-0 px-1.5 py-0 text-[10px] leading-4 ${issue.hasError ? 'chip-danger' : 'chip-warning'}`}
+                className={`chip shrink-0 px-1.5 py-0 text-xs leading-4 ${issue.hasError ? 'chip-danger' : 'chip-warning'}`}
                 title={`${toPersianDigits(issue.count)} مورد باز در این صفحه`}
               >
                 {toPersianDigits(issue.count)}
@@ -370,20 +393,20 @@ export function ImportPageEditor({
     <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-40 bg-slate-100 flex flex-col outline-none" role="dialog" aria-modal="true" aria-label={`ویرایش صفحات ${fileName}`} dir="rtl">
       {/* Toolbar */}
       <header className="shrink-0 bg-white border-b border-slate-200 px-3 py-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onBack} className="btn btn-ghost btn-sm" title="بازگشت به مشخصات و موارد بررسی (Esc)">
-          <ArrowRight className="w-4 h-4" />
+        <button type="button" onClick={onBack} className="btn btn-ghost btn-sm pointer-coarse:min-h-11" title="بازگشت به مشخصات و موارد بررسی (Esc)">
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
           بازگشت
         </button>
         <div className="min-w-0 flex items-center gap-2">
-          <FileText className="w-4 h-4 text-brand-800 shrink-0" />
+          <FileText className="w-4 h-4 text-brand-800 shrink-0" aria-hidden="true" />
           <h2 className="section-title truncate" dir="ltr">
             {fileName}
           </h2>
         </div>
         <span className="chip chip-neutral">{toPersianDigits(pages.length)} صفحه</span>
         {fitStatus.state === 'MEASURING' && (
-          <span className="chip chip-neutral">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <span className="chip chip-neutral" role="status">
+            <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             صفحه‌بندی…
           </span>
         )}
@@ -395,24 +418,30 @@ export function ImportPageEditor({
         </span>
         {!saved && (
           // The open items of the file, gone through here without going back
-          <div className="relative flex items-center gap-1">
+          <div ref={reviewWrapRef} className="relative flex items-center gap-1">
             {review.length === 0 ? (
               <span className="chip chip-success">موردی باز نیست</span>
             ) : (
               <>
-                <button type="button" onClick={() => setReviewOpen((v) => !v)} aria-expanded={reviewOpen} className={`chip ${review.some((i) => i.level === 'error') ? 'chip-danger' : 'chip-warning'} cursor-pointer`}>
+                <button
+                  type="button"
+                  onClick={() => setReviewOpen((v) => !v)}
+                  aria-expanded={reviewOpen}
+                  aria-haspopup="dialog"
+                  className={`chip pointer-coarse:min-h-11 ${review.some((i) => i.level === 'error') ? 'chip-danger' : 'chip-warning'} cursor-pointer`}
+                >
                   {toPersianDigits(review.length)} مورد باز
                 </button>
-                <button type="button" onClick={() => goToItem(reviewAt - 1)} className="btn btn-ghost btn-icon h-8 w-8" aria-label="مورد قبلی" title="مورد قبلی">
-                  <ChevronRight className="w-4 h-4" />
+                <button type="button" onClick={() => goToItem(reviewAt - 1)} className="btn btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label="مورد قبلی" title="مورد قبلی">
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => goToItem(reviewAt + 1)} className="btn btn-ghost btn-icon h-8 w-8" aria-label="مورد بعدی" title="مورد بعدی">
-                  <ChevronLeft className="w-4 h-4" />
+                <button type="button" onClick={() => goToItem(reviewAt + 1)} className="btn btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label="مورد بعدی" title="مورد بعدی">
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                 </button>
               </>
             )}
             {reviewOpen && review.length > 0 && (
-              <ul className="absolute top-full right-0 mt-1 z-50 w-[min(28rem,90vw)] max-h-80 overflow-y-auto card shadow-xl p-1 text-xs">
+              <ul role="dialog" aria-label="موارد باز برای بررسی" className="absolute top-full start-0 mt-1 z-50 w-[min(28rem,90vw)] max-h-80 overflow-y-auto card shadow-xl p-1 text-xs">
                 {review.map((item, i) => (
                   <li key={item.key}>
                     <button
@@ -421,7 +450,7 @@ export function ImportPageEditor({
                         setReviewOpen(false);
                         goToItem(i);
                       }}
-                      className={`w-full text-right flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-slate-50 cursor-pointer ${i === reviewAt ? 'bg-brand-50' : ''}`}
+                      className={`w-full text-start flex items-start gap-2 rounded-md px-2 py-1.5 pointer-coarse:min-h-11 hover:bg-slate-50 cursor-pointer ${i === reviewAt ? 'bg-brand-50' : ''}`}
                     >
                       <span className={`chip shrink-0 ${item.level === 'error' ? 'chip-danger' : 'chip-warning'}`}>{item.level === 'error' ? 'باید تکمیل شود' : 'بررسی شود'}</span>
                       <span className="leading-5 text-slate-700">{persianDigitsOutsideQuotes(item.message)}</span>
@@ -432,7 +461,7 @@ export function ImportPageEditor({
             )}
           </div>
         )}
-        <div className="ms-auto flex items-center gap-2">{saveAction}</div>
+        <div className="ms-auto flex flex-wrap items-center gap-2">{saveAction}</div>
       </header>
 
       {/* Phones: pages or editor */}
@@ -449,7 +478,7 @@ export function ImportPageEditor({
             role="tab"
             aria-selected={phoneView === view}
             onClick={() => setPhoneView(view)}
-            className={`btn btn-sm flex-1 ${phoneView === view ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn btn-sm pointer-coarse:min-h-11 flex-1 ${phoneView === view ? 'btn-primary' : 'btn-ghost'}`}
           >
             {label}
           </button>
@@ -461,7 +490,7 @@ export function ImportPageEditor({
         <nav
           ref={stripRef}
           aria-label="صفحات سند"
-          className={`shrink-0 bg-white border-slate-200 md:w-52 md:border-l md:overflow-y-auto md:p-2 md:flex-col md:items-stretch
+          className={`shrink-0 bg-white border-slate-200 md:w-52 md:border-s md:overflow-y-auto md:p-2 md:flex-col md:items-stretch
             overflow-x-auto gap-1 px-2 py-1.5 border-b md:border-b-0 ${phoneView === 'EDITOR' ? 'hidden md:flex' : 'flex'}`}
         >
           {strip}
@@ -480,10 +509,10 @@ export function ImportPageEditor({
                 type="button"
                 onClick={() => selectPage(Math.max(1, selected - 1))}
                 disabled={selected <= 1}
-                className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+                className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label="صفحهٔ قبل"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
               <span className="font-semibold text-slate-700">
                 صفحهٔ {toPersianDigits(selected)} از {toPersianDigits(pages.length)}
@@ -493,10 +522,10 @@ export function ImportPageEditor({
                 type="button"
                 onClick={() => selectPage(Math.min(pages.length, selected + 1))}
                 disabled={selected >= pages.length}
-                className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+                className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label="صفحهٔ بعد"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div className="hidden sm:flex items-center gap-1">
@@ -504,33 +533,33 @@ export function ImportPageEditor({
                 type="button"
                 onClick={() => zoomOut && setZoom(zoomOut)}
                 disabled={!zoomOut}
-                className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+                className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label="کوچک‌نمایی"
               >
-                <Minus className="w-3.5 h-3.5" />
+                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <span className="font-mono-num w-10 text-center">{Math.round(shownZoom * 100).toLocaleString('fa-IR')}٪</span>
               <button
                 type="button"
                 onClick={() => zoomIn && setZoom(zoomIn)}
                 disabled={!zoomIn}
-                className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+                className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label="بزرگ‌نمایی"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setZoom(null)}
                 aria-pressed={zoom === null}
-                className={`btn btn-sm px-2 ${zoom === null ? 'btn-secondary' : 'btn-ghost'}`}
+                className={`btn btn-sm pointer-coarse:min-h-11 px-2 ${zoom === null ? 'btn-secondary' : 'btn-ghost'}`}
                 title="اندازهٔ صفحه به اندازهٔ عرض ستون"
               >
                 هم‌عرض
               </button>
             </div>
             <span className="hidden 2xl:inline-flex items-center gap-1 text-slate-600">
-              <PencilLine className="w-3.5 h-3.5" />
+              <PencilLine className="w-3.5 h-3.5" aria-hidden="true" />
               روی صفحه یا هر ردیف آن کلیک کنید تا ویرایشگرش باز شود.
             </span>
           </div>

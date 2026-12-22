@@ -43,6 +43,7 @@ export function FindReplacePanel({
         // Closes only the panel, not what it sits in
         if (e.key !== 'Escape') return;
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
     >
@@ -50,7 +51,7 @@ export function FindReplacePanel({
         <label className="block space-y-1">
           <span className="font-semibold text-slate-700">جستجو</span>
           <span className="relative block">
-            <Search className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+            <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
             <input
               ref={findRef}
               value={query}
@@ -59,7 +60,7 @@ export function FindReplacePanel({
                 setChosen(null);
               }}
               placeholder="مثلاً تولوئن"
-              className="w-full border border-slate-300 rounded pr-7 pl-2 py-1.5 focus:border-brand-600 outline-none"
+              className="field h-8 ps-8 pe-2 text-xs"
             />
           </span>
         </label>
@@ -68,22 +69,23 @@ export function FindReplacePanel({
           <input
             value={replacement}
             onChange={(e) => setReplacement(e.target.value)}
-            className="w-full border border-slate-300 rounded px-2 py-1.5 focus:border-brand-600 outline-none"
+            className="field h-8 px-2 text-xs"
           />
         </label>
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" disabled={!current} onClick={() => current && replace(current.id)} className="btn btn-sm btn-secondary">
-            <Replace className="w-3.5 h-3.5" />
+            <Replace className="w-3.5 h-3.5" aria-hidden="true" />
             جایگزینی این مورد
           </button>
           <button type="button" disabled={matches.length === 0} onClick={() => replace()} className="btn btn-sm btn-primary">
             جایگزینی همه{matches.length ? ` (${toPersianDigits(matches.length)})` : ''}
           </button>
-          <button type="button" onClick={onClose} className="btn btn-ghost btn-icon h-8 w-8" aria-label="بستن جستجو" title="بستن (Esc)">
-            <X className="w-4 h-4" />
+          <button type="button" onClick={onClose} className="btn btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label="بستن جستجو" title="بستن (Esc)">
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
+      <p className="mt-1.5 text-xs text-slate-600">ارجاع‌های پارامتری مانند <span className="font-mono-num" dir="ltr">{'{v(R11)}'}</span> در جایگزینی تغییر نمی‌کنند.</p>
       {query.trim() && (
         <div className="mt-2">
           <p className="text-slate-600 mb-1" aria-live="polite">
@@ -100,7 +102,7 @@ export function FindReplacePanel({
                       onGo(m);
                     }}
                     aria-current={current?.id === m.id ? 'true' : undefined}
-                    className={`w-full flex gap-3 px-2 py-1.5 text-right hover:bg-slate-50 ${current?.id === m.id ? 'bg-brand-50' : ''}`}
+                    className={`w-full flex gap-3 px-2 py-1.5 text-start hover:bg-slate-50 ${current?.id === m.id ? 'bg-brand-50' : ''}`}
                   >
                     <span className="w-32 shrink-0 text-slate-600">{m.where}</span>
                     <span className="min-w-0 truncate" dir="auto">

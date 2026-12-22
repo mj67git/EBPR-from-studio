@@ -17,7 +17,7 @@ import type {
 import { diffDocuments } from './diff';
 import { pageTypeToFixedKey, pruneFixedPages } from './fixedPages';
 import { pruneStepColumnWidths } from './stepColumns';
-import { createBlankMbrTemplate, extractRecipe } from './mbr';
+import { createBlankMbrTemplate, extractRecipe, recipeFields } from './mbr';
 import { PELLET_FORM_SETS } from './recipe';
 
 /** Product fields of the import form that shape the document */
@@ -108,8 +108,9 @@ export function importPreviewMbr(header: ImportHeader, recipe: MbrRecipe, base?:
  * into the record: the product fields and the recipe; identity and workflow fields are left alone.
  */
 export function applyPreviewEdits(mbr: MasterBatchRecord, edited: BprProduct): MasterBatchRecord {
-  const fixedPages = pruneFixedPages(edited.fixedPages);
-  const stepColumnWidths = pruneStepColumnWidths(edited.stepColumnWidths);
+  const fixedPages = edited.fixedPages === mbr.fixedPages ? mbr.fixedPages : pruneFixedPages(edited.fixedPages);
+  const stepColumnWidths =
+    edited.stepColumnWidths === mbr.stepColumnWidths ? mbr.stepColumnWidths : pruneStepColumnWidths(edited.stepColumnWidths);
   return {
     ...mbr,
     nameFa: edited.nameFa,
@@ -136,7 +137,7 @@ export function applyPreviewEdits(mbr: MasterBatchRecord, edited: BprProduct): M
 
 /** The recipe part of an edited preview record, without the pellet role (a field of the form) */
 export function recipeOf(mbr: MasterBatchRecord): MbrRecipe {
-  const { pelletRole: _role, ...recipe } = extractRecipe(mbr);
+  const { pelletRole: _role, ...recipe } = recipeFields(mbr);
   return recipe;
 }
 

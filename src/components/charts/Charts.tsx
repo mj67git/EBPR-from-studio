@@ -13,19 +13,43 @@ import { categoryLine, chartSummary } from '../../domain/chartSummary';
  */
 
 /** Categorical colours in fixed order (validated: CVD-safe adjacent pairs, light surface) */
-export const SERIES_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6'];
+export const SERIES_COLORS = [
+  'var(--color-chart-series-1)',
+  'var(--color-chart-series-2)',
+  'var(--color-chart-series-3)',
+  'var(--color-chart-series-4)',
+  'var(--color-chart-series-5)',
+  'var(--color-chart-series-6)',
+  'var(--color-chart-series-7)',
+];
 /** Status colour for values outside an allowed range; always with a label */
-export const CRITICAL = '#ad3737';
+export const CRITICAL = 'var(--color-red-700)';
 /** Status colour for figures that need attention (amber 700); always with a label */
-export const WARNING = '#8a5a0c';
+export const WARNING = 'var(--color-amber-700)';
 /** Colour of what is finished and only kept for the record (slate 400) */
-export const MUTED = '#94a3b8';
+export const MUTED = 'var(--color-chart-muted)';
 /**
  * Status fills for marks (bars, segments) that sit side by side: the dataviz reference status
  * steps, far enough apart for every reader (the text-weight WARNING and CRITICAL above are too
  * close to each other as neighbouring fills). Always shown with an icon and a label.
  */
-export const STATUS_FILL = { warning: '#d99a26', critical: '#c74444' } as const;
+export const STATUS_FILL = { warning: 'var(--color-amber-500)', critical: 'var(--color-red-600)' } as const;
+/**
+ * Ordered steps (lifecycle, age bands, request status) in one blue, light to dark; what is finished
+ * and only kept for the record in gray. Validated with the dataviz palette validator (--ordinal).
+ */
+export const STEP_BLUES = [
+  'var(--color-chart-blue-1)',
+  'var(--color-chart-blue-2)',
+  'var(--color-chart-series-1)',
+  'var(--color-chart-blue-4)',
+  'var(--color-chart-blue-5)',
+] as const;
+export const STATUS_BLUES = [
+  'var(--color-chart-blue-1)',
+  'var(--color-chart-blue-3)',
+  'var(--color-chart-blue-4)',
+] as const;
 
 export interface Series {
   key: string;
@@ -79,7 +103,7 @@ export function Legend({ items }: { items: Array<{ label: string; color: string;
         <li key={i.label} className="inline-flex items-center gap-1.5">
           <span
             className="w-2.5 h-2.5 rounded-sm"
-            style={{ background: i.ring ? '#fff' : i.color, boxShadow: i.ring ? `inset 0 0 0 2px ${i.color}` : undefined }}
+            style={{ background: i.ring ? 'var(--color-chart-surface)' : i.color, boxShadow: i.ring ? `inset 0 0 0 2px ${i.color}` : undefined }}
           />
           {i.label}
         </li>
@@ -100,6 +124,7 @@ export function ChartCard({
   className = '',
   empty,
   actions,
+  headingLevel = 'h3',
 }: {
   title: string;
   subtitle?: React.ReactNode;
@@ -119,23 +144,28 @@ export function ChartCard({
   empty?: string;
   /** Controls of the chart beside the title (e.g. its range) */
   actions?: React.ReactNode;
+  /** Semantic heading level so standalone cards keep a valid outline under h1 */
+  headingLevel?: 'h2' | 'h3';
 }) {
   const [asTable, setAsTable] = useState(false);
   const titleId = useId();
+  const Heading = headingLevel;
   if (empty)
     return (
       <section className={`card self-start px-4 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 break-inside-avoid ${className}`} aria-labelledby={titleId}>
-        <h3 id={titleId} className="text-sm font-bold text-slate-700">
+        <Heading id={titleId} className="text-sm font-bold text-slate-700">
           {title}
-        </h3>
-        <p className="text-xs text-slate-500">{empty}</p>
+        </Heading>
+        <p className="text-xs text-slate-600">{empty}</p>
       </section>
     );
   return (
     <section className={`card p-4 space-y-3 break-inside-avoid ${className}`} aria-labelledby={titleId}>
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="text-sm font-bold text-slate-900">{title}</h3>
+          <Heading id={titleId} className={headingLevel === 'h2' ? 'text-base font-bold text-slate-900' : 'text-sm font-bold text-slate-900'}>
+            {title}
+          </Heading>
           {subtitle && <p className="text-xs text-slate-600 mt-0.5">{subtitle}</p>}
           {hint && <p className="no-print text-xs text-slate-600 mt-0.5">{hint}</p>}
         </div>
@@ -143,29 +173,30 @@ export function ChartCard({
         <button
           type="button"
           onClick={() => setAsTable((v) => !v)}
-          className="btn btn-sm btn-ghost no-print"
+          className="btn btn-sm btn-ghost no-print pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0"
           aria-pressed={asTable}
+          aria-label={asTable ? `نمایش ${title} به صورت نمودار` : `نمایش ${title} به صورت جدول`}
           title={asTable ? 'نمایش نمودار' : 'نمایش جدول'}
         >
-          {asTable ? <BarChart3 className="w-3.5 h-3.5" /> : <Table2 className="w-3.5 h-3.5" />}
+          {asTable ? <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" /> : <Table2 className="w-3.5 h-3.5" aria-hidden="true" />}
           {asTable ? 'نمودار' : 'جدول'}
         </button>
       </header>
       {legend && !asTable && <Legend items={legend} />}
       {asTable ? (
         <div className="overflow-x-auto max-h-80">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 text-slate-600 sticky top-0">
+          <table className="table-ui text-xs">
+            <thead className="sticky top-0 z-10">
               <tr>
                 {table.headers.map((h) => (
-                  <th key={h} className="p-2 text-right font-semibold">
+                  <th key={h} scope="col" className="text-start">
                     {h}
                   </th>
                 ))}
-                {table.onRow && <th className="p-2" aria-label="فهرست بچ‌ها" />}
+                {table.onRow && <th scope="col" aria-label="فهرست بچ‌ها" />}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {table.rows.map((row, r) => (
                 <tr key={r}>
                   {row.map((c, i) => (
@@ -174,9 +205,9 @@ export function ChartCard({
                     </td>
                   ))}
                   {table.onRow && (
-                    <td className="p-1 text-left">
+                    <td className="p-1 text-end">
                       <button type="button" onClick={() => table.onRow!(r)} className="btn btn-sm btn-ghost" aria-label={`فهرست بچ‌های ${row[0] ?? ''}`}>
-                        <ListTree className="w-3.5 h-3.5" />
+                        <ListTree className="w-3.5 h-3.5" aria-hidden="true" />
                         بچ‌ها
                       </button>
                     </td>
@@ -317,18 +348,18 @@ function Frame({
       <svg viewBox={`0 0 ${W} ${height}`} className="w-full h-auto" aria-hidden="true">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#94a3b8' : '#e5e7eb'} strokeWidth={1} />
-            <text x={W - PAD.right + 6} y={y(t) + 3.5} fontSize={12} fill="#64748b" textAnchor="start">
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--color-chart-muted)' : 'var(--color-chart-grid)'} strokeWidth={1} />
+            <text x={W - PAD.right + 6} y={y(t) + 3.5} fontSize={12} fill="var(--color-chart-axis-text)" textAnchor="start">
               {toPersianDigits(Number(t.toFixed(2)))}
               {unit}
             </text>
           </g>
         ))}
-        {hover !== null && <rect x={x(hover) - band / 2} y={PAD.top} width={band} height={plotH} fill="#0f172a" opacity={0.04} />}
+        {hover !== null && <rect x={x(hover) - band / 2} y={PAD.top} width={band} height={plotH} fill="var(--color-chart-ink)" opacity={0.04} />}
         {children(x, y, band)}
         {categories.map((c, i) =>
           i % every === 0 ? (
-            <text key={c + i} x={x(i)} y={height - 8} fontSize={12} fill="#64748b" textAnchor="middle">
+            <text key={c + i} x={x(i)} y={height - 8} fontSize={12} fill="var(--color-chart-axis-text)" textAnchor="middle">
               {c}
             </text>
           ) : null
@@ -564,7 +595,7 @@ export function LineChart({
                   </linearGradient>
                 </defs>
                 {categories.map((_, i) => (
-                  <line key={i} x1={x(i)} x2={x(i)} y1={y(max)} y2={y(0)} stroke="#eef2f7" strokeWidth={1} />
+                  <line key={i} x1={x(i)} x2={x(i)} y1={y(max)} y2={y(0)} stroke="var(--color-chart-grid-subtle)" strokeWidth={1} />
                 ))}
                 {points.length > 1 && (
                   <path d={`${line} L${last[0]},${y(0)} L${points[0][0]},${y(0)} Z`} fill={`url(#${gradientId})`} className={draw ? 'draw-fade' : undefined} />
@@ -578,23 +609,28 @@ export function LineChart({
                       cy={y(v)}
                       r={hover === i ? 6.5 : 5}
                       fill={s.color}
-                      stroke="#fff"
+                      stroke="var(--color-chart-surface)"
                       strokeWidth={2.5}
                       className={draw ? 'draw-pop' : undefined}
                       style={{ '--i': i } as React.CSSProperties}
                     />
                   )
                 )}
-                {text && marked && (
-                  // The value in a label beside its point (to its left), kept inside the chart
-                  <g className={draw ? 'draw-fade' : undefined} transform={`translate(${Math.max(textW / 2 + 2, marked[0] - textW / 2 - 4)},${Math.max(16, marked[1] - 22)})`}>
-                    <rect x={-textW / 2} y={-14} width={textW} height={28} rx={14} fill="#fff" stroke="#e2e8f0" filter="drop-shadow(0 2px 4px rgb(15 23 42 / 0.12))" />
-                    <circle cx={textW / 2 - 12} cy={0} r={3.5} fill={s.color} />
-                    <text x={textW / 2 - 22} y={4.5} fontSize={13} fontWeight={700} fill="#0f172a" textAnchor="start" direction="rtl">
-                      {text}
-                    </text>
-                  </g>
-                )}
+                {text && marked && (() => {
+                  // Place the callout beside its point, choosing the inner side so it stays clear of the dot and chart edge
+                  const onLeft = marked[0] < textW + 14;
+                  const cx = onLeft ? marked[0] + textW / 2 + 10 : Math.max(textW / 2 + 2, marked[0] - textW / 2 - 10);
+                  const cy = Math.max(16, marked[1] - 20);
+                  return (
+                    <g className={draw ? 'draw-fade' : undefined} transform={`translate(${cx},${cy})`}>
+                      <rect x={-textW / 2} y={-14} width={textW} height={28} rx={14} fill="var(--color-chart-surface)" stroke="var(--color-chart-border)" filter="drop-shadow(0 2px 4px rgb(15 23 42 / 0.12))" />
+                      <circle cx={textW / 2 - 12} cy={0} r={3.5} fill={s.color} />
+                      <text x={textW / 2 - 22} y={4.5} fontSize={13} fontWeight={700} fill="var(--color-chart-ink)" textAnchor="start" direction="rtl">
+                        {text}
+                      </text>
+                    </g>
+                  );
+                })()}
               </g>
             );
           })
@@ -615,9 +651,9 @@ export function LineChart({
               ))}
               {s.values.map((v, i) =>
                 v === null ? null : weak?.[i] ? (
-                  <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} fill="#fff" stroke={s.color} strokeWidth={2} className={draw ? 'draw-pop' : undefined} style={{ '--i': i } as React.CSSProperties} />
+                  <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} fill="var(--color-chart-surface)" stroke={s.color} strokeWidth={2} className={draw ? 'draw-pop' : undefined} style={{ '--i': i } as React.CSSProperties} />
                 ) : (
-                  <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} fill={s.color} stroke="#fff" strokeWidth={2} className={draw ? 'draw-pop' : undefined} style={{ '--i': i } as React.CSSProperties} />
+                  <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} fill={s.color} stroke="var(--color-chart-surface)" strokeWidth={2} className={draw ? 'draw-pop' : undefined} style={{ '--i': i } as React.CSSProperties} />
                 )
               )}
             </g>
@@ -667,24 +703,24 @@ export function YieldChart({
       <svg viewBox={`0 0 ${W} ${height}`} className="w-full h-auto" aria-hidden="true">
         {tickValues.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#e5e7eb" />
-            <text x={W - PAD.right + 6} y={y(t) + 3.5} fontSize={12} fill="#64748b">
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--color-chart-grid)" />
+            <text x={W - PAD.right + 6} y={y(t) + 3.5} fontSize={12} fill="var(--color-chart-axis-text)">
               {toPersianDigits(Math.round(t))}٪
             </text>
           </g>
         ))}
         {min !== null && max !== null && (
-          <rect x={PAD.left} width={plotW} y={y(max)} height={y(min) - y(max)} fill="#1baf7a" opacity={0.12} />
+          <rect x={PAD.left} width={plotW} y={y(max)} height={y(min) - y(max)} fill="var(--color-chart-series-3)" opacity={0.12} />
         )}
         {[min, max].map((v, k) =>
           v === null ? null : (
-            <line key={k} x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="#1baf7a" strokeWidth={1} strokeDasharray="4 3" />
+            <line key={k} x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--color-chart-series-3)" strokeWidth={1} strokeDasharray="4 3" />
           )
         )}
         <path
           d={points.map((p, i) => `${i ? 'L' : 'M'}${x(p.day)},${y(p.yieldPercent)}`).join(' ')}
           fill="none"
-          stroke="#94a3b8"
+          stroke="var(--color-chart-muted)"
           strokeWidth={1}
         />
         {points.map((p, i) => (
@@ -695,14 +731,14 @@ export function YieldChart({
               cy={y(p.yieldPercent)}
               r={hover === i ? 5.5 : 4.5}
               fill={p.outOfRange ? CRITICAL : SERIES_COLORS[0]}
-              stroke="#fff"
+              stroke="var(--color-chart-surface)"
               strokeWidth={2}
             />
           </g>
         ))}
         {[points[0], points[points.length - 1]].map((p, k) =>
           p ? (
-            <text key={k} x={x(p.day)} y={height - 8} fontSize={12} fill="#64748b" textAnchor="middle">
+            <text key={k} x={x(p.day)} y={height - 8} fontSize={12} fill="var(--color-chart-axis-text)" textAnchor="middle">
               {dayLabel(p.day)}
             </text>
           ) : null
@@ -761,7 +797,7 @@ export function StackedBars({
         return (
           <li
             key={item.key}
-            className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-2 text-[13px]"
+            className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-2 text-xs"
             aria-label={`${item.label}: ${said}؛ جمع ${fmt(totals[r], 1)}${unit}${item.note ? `، ${item.note}` : ''}`}
           >
             <span className="truncate text-slate-700">{item.label}</span>
@@ -779,7 +815,7 @@ export function StackedBars({
                 );
               })}
             </span>
-            <span className="text-left min-w-16">
+            <span className="text-end min-w-16">
               <span className="font-mono-num font-bold text-slate-900">
                 {fmt(totals[r], 1)}
                 {unit}
@@ -810,7 +846,7 @@ export function BarList({
 }) {
   const peak = useMemo(() => Math.max(1, ...items.map((i) => i.value ?? 0)), [items]);
   const draw = useDrawIn(['bars', items.map((i) => [i.key, i.value])]);
-  const row = 'w-full grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-2 py-1 text-[13px] text-right';
+  const row = 'w-full grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-2 py-1 text-xs text-start';
   const body = (i: (typeof items)[number], n: number) => (
     <>
       <span className="truncate text-slate-700">{i.label}</span>
@@ -820,7 +856,7 @@ export function BarList({
           style={{ width: `${((i.value ?? 0) / peak) * 100}%`, background: i.color ?? color, '--i': n } as React.CSSProperties}
         />
       </span>
-      <span className="font-mono-num font-bold text-slate-900 min-w-10 text-left">
+      <span className="font-mono-num font-bold text-slate-900 min-w-10 text-end">
         {fmt(i.value, 1)}
         {unit}
       </span>
@@ -859,7 +895,7 @@ export interface Segment {
   /** Shown under the label in the legend and the tooltip (e.g. «۳ دیرکرد») */
   note?: string;
   /** A status part (a status colour): its icon goes with its label, so colour never says it alone */
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 }
 
 /** Path of one part of a ring, clockwise from angle a0 to a1 (radians, 0 at the top) */
@@ -987,7 +1023,7 @@ export function DonutChart({
               const outer = on ? RING_OUTER + RING_POP : RING_OUTER;
               const props = {
                 fill: s.color,
-                stroke: '#fff',
+                stroke: 'var(--color-chart-surface)',
                 strokeWidth: gap,
                 strokeLinejoin: 'round' as const,
               };
@@ -1018,7 +1054,7 @@ export function DonutChart({
             <>
               <span className="max-w-full text-xs text-slate-600 leading-tight line-clamp-2">{tip.label}</span>
               <span className="text-2xl font-bold font-mono-num leading-none text-slate-900">{fmt(tip.value)}</span>
-              <span className="text-xs font-mono-num text-slate-500">{pct(tip.value)}</span>
+              <span className="text-xs font-mono-num text-slate-600">{pct(tip.value)}</span>
             </>
           ) : (
             <>
@@ -1031,7 +1067,7 @@ export function DonutChart({
           {tip ? `${tip.label}: ${fmt(tip.value)}، ${pct(tip.value)}${tip.note ? `، ${tip.note}` : ''}` : ''}
         </p>
       </div>
-      <ul className="min-w-52 max-w-80 flex-1 divide-y divide-slate-100 text-[13px]" aria-hidden="true">
+      <ul className="min-w-52 max-w-80 flex-1 divide-y divide-slate-100 text-xs" aria-hidden="true">
         {segments.map((s, i) => (
           <li
             key={s.key}
@@ -1045,13 +1081,13 @@ export function DonutChart({
           >
             {/* An empty part stays listed, faded and without a share, so the list keeps its order */}
             <span className={`w-2.5 h-2.5 rounded-sm ${s.value ? '' : 'opacity-35'}`} style={{ background: s.color }} />
-            <span className={`min-w-0 ${s.value ? 'text-slate-700' : 'text-slate-500'}`}>
-              {s.icon && <s.icon className="inline w-3.5 h-3.5 -mt-0.5 ml-1 text-slate-600" />}
+            <span className={`min-w-0 ${s.value ? 'text-slate-700' : 'text-slate-600'}`}>
+              {s.icon && <s.icon className="inline w-3.5 h-3.5 -mt-0.5 ms-1 text-slate-600" aria-hidden="true" />}
               {s.label}
               {s.note && <span className="block text-amber-800 font-semibold">{s.note}</span>}
             </span>
-            <span className={`font-mono-num text-left ${s.value ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>{fmt(s.value)}</span>
-            <span className="font-mono-num text-left text-slate-500">{s.value > 0 ? pct(s.value) : '—'}</span>
+            <span className={`font-mono-num text-end ${s.value ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>{fmt(s.value)}</span>
+            <span className="font-mono-num text-end text-slate-600">{s.value > 0 ? pct(s.value) : '—'}</span>
           </li>
         ))}
       </ul>
@@ -1070,7 +1106,7 @@ export type ChartForm = 'donut' | 'bars';
 
 /** Shows the same parts as a ring or as ranked bars: the ring for the whole, the bars to compare the parts */
 export function ChartToggle({ value, onChange }: { value: ChartForm; onChange: (form: ChartForm) => void }) {
-  const option = (form: ChartForm, label: string, Icon: React.ComponentType<{ className?: string }>) => (
+  const option = (form: ChartForm, label: string, Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>) => (
     <button
       type="button"
       onClick={() => onChange(form)}
@@ -1079,7 +1115,7 @@ export function ChartToggle({ value, onChange }: { value: ChartForm; onChange: (
       aria-label={label}
       className={`touch-hit grid place-items-center w-7 h-7 rounded-md cursor-pointer ${value === form ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:text-slate-900'}`}
     >
-      <Icon className="w-4 h-4" />
+      <Icon className="w-4 h-4" aria-hidden="true" />
     </button>
   );
   return (

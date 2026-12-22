@@ -38,10 +38,10 @@ export function Pager({
           type="button"
           onClick={() => onPage(page - 1)}
           disabled={page <= 1}
-          className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+          className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label="صفحه قبل"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
         </button>
         {pageNumbers(page, pageCount).map((n, i) =>
           n === 'gap' ? (
@@ -54,7 +54,7 @@ export function Pager({
               type="button"
               onClick={() => onPage(n)}
               aria-current={n === page ? 'page' : undefined}
-              className={`h-7 min-w-7 pointer-coarse:min-w-11 px-2 rounded-lg text-xs font-semibold cursor-pointer ${
+              className={`h-7 min-w-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 px-2 rounded-lg text-xs font-semibold cursor-pointer ${
                 n === page ? 'bg-brand-800 text-white' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -66,10 +66,10 @@ export function Pager({
           type="button"
           onClick={() => onPage(page + 1)}
           disabled={page >= pageCount}
-          className="btn btn-sm btn-ghost btn-icon h-8 w-8"
+          className="btn btn-sm btn-ghost btn-icon h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label="صفحه بعد"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
     </nav>

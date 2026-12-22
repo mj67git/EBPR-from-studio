@@ -184,7 +184,7 @@ export function RoleMatrixView({
           <caption className="sr-only">ماتریس دسترسی: نقش‌ها در ستون‌ها و دسترسی‌ها در ردیف‌ها</caption>
           <thead>
             <tr>
-              <th scope="col" className="sticky top-0 right-0 z-30 bg-slate-50 border-b border-l border-slate-200 px-3 py-2 text-right text-xs font-bold text-slate-700 min-w-44">
+              <th scope="col" className="sticky top-0 start-0 z-30 bg-slate-50 border-b border-e border-slate-200 px-3 py-2 text-start text-xs font-bold text-slate-700 min-w-44">
                 دسترسی
               </th>
               {ALL_ROLES.map((role) => (
@@ -204,13 +204,13 @@ export function RoleMatrixView({
             {PERMISSION_GROUPS.map((group) => (
               <React.Fragment key={group.titleFa}>
                 <tr>
-                  <th colSpan={ALL_ROLES.length + 1} scope="colgroup" className="sticky right-0 bg-brand-50/70 border-b border-slate-200 px-3 py-1.5 text-right text-xs font-extrabold text-brand-900">
+                  <th colSpan={ALL_ROLES.length + 1} scope="colgroup" className="sticky start-0 bg-brand-50/70 border-b border-slate-200 px-3 py-1.5 text-start text-xs font-bold text-brand-900">
                     {group.titleFa}
                   </th>
                 </tr>
                 {group.permissions.map((permission) => (
                   <tr key={permission} className="hover:bg-slate-50/80">
-                    <th scope="row" className="sticky right-0 z-10 bg-white border-b border-l border-slate-100 px-3 py-2 text-right font-semibold text-slate-800 leading-snug">
+                    <th scope="row" className="sticky start-0 z-10 bg-white border-b border-e border-slate-100 px-3 py-2 text-start font-semibold text-slate-800 leading-snug">
                       {PERMISSION_LABELS_FA[permission]}
                     </th>
                     {ALL_ROLES.map((role) => {

@@ -80,7 +80,7 @@ export function FormSection({
       {title && (
         <legend className="w-full mb-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <span className="text-[13px] font-bold text-slate-900">{title}</span>
+            <span className="text-xs font-bold text-slate-900">{title}</span>
             {description && <span className="text-xs font-normal text-slate-500">{description}</span>}
           </div>
         </legend>
@@ -111,7 +111,7 @@ export function FieldLabel({
   return (
     <Tag
       {...(htmlFor ? { htmlFor } : {})}
-      className={`flex items-center gap-1 text-[13px] font-semibold text-slate-700 leading-5 ${className}`}
+      className={`flex items-center gap-1 text-xs font-semibold text-slate-700 leading-5 ${className}`}
     >
       <span>{children}</span>
       {required && (
@@ -222,7 +222,7 @@ export function SegmentedControl<T extends string>({
         return (
           <label
             key={opt.value}
-            className={`flex-1 inline-flex items-center justify-center rounded-md px-2.5 py-1 text-xs leading-5 text-center transition-all select-none whitespace-nowrap ${
+            className={`flex-1 inline-flex items-center justify-center rounded-md px-2.5 py-1 text-xs leading-5 text-center transition-[color,background-color,box-shadow] select-none whitespace-nowrap ${
               disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
             } ${active ? ACTIVE_TONE[tone] : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}`}
           >

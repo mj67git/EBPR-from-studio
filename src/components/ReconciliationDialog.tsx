@@ -178,7 +178,7 @@ export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batc
               />
             </label>
 
-            <label className="flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 hover:border-brand-500 hover:bg-brand-50/30 transition-colors rounded-lg p-4 cursor-pointer text-slate-700">
+            <label className="flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 hover:border-brand-500 hover:bg-brand-50/30 transition-colors rounded-xl p-4 cursor-pointer text-slate-700">
               <FileUp className="w-5 h-5 shrink-0 text-brand-700" aria-hidden="true" />
               <span className="font-semibold text-sm truncate">
                 {scanFile ? scanFile.name : 'خواندن QR از فایل اسکن PDF (و بایگانی فایل)'}
@@ -196,7 +196,7 @@ export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batc
             </label>
             {decodeProgress && (
               <div className="flex items-center gap-2 text-xs text-slate-600">
-                <Loader2 className="w-4 h-4 animate-spin text-brand-700" /> {decodeProgress}
+                <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none text-brand-700" aria-hidden="true" /> {decodeProgress}
               </div>
             )}
             {unreadable.length > 0 && (
@@ -234,10 +234,10 @@ export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batc
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-bold text-slate-900">
+              <span className="text-xs font-bold text-slate-900">
                 وضعیت صفحات بچ‌رکورد ({toPersianDigits(report?.totalPages ?? 0)} صفحه)
               </span>
-              {checking && <Loader2 className="w-4 h-4 animate-spin text-slate-500" />}
+              {checking && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none text-slate-500" aria-hidden="true" />}
             </div>
             <div className="grid grid-cols-6 gap-1.5">
               {Array.from({ length: report?.totalPages ?? 0 }, (_, i) => i + 1).map((p) => (

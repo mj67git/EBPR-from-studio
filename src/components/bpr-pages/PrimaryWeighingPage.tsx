@@ -201,7 +201,7 @@ export function PrimaryWeighingPage({ kit }: { kit: PageKit }) {
                   <div>تاریخ و امضاء (Date & Signature):</div>
                 </div>
                 <div className="p-2 h-16 flex flex-col justify-between">
-                  <div>نام نماینده IPQC (IPQC Representative Name):</div>
+                  <div>IPQC (IPQC Representative Name):</div>
                   <div>تاریخ و امضاء (Date & Signature):</div>
                 </div>
               </div>
