@@ -17,7 +17,7 @@ import {
   initialImportRecipe,
   recipeOf,
 } from '../domain/importDraft';
-import { confirmDiscard, IMPORT_DISCARD_MESSAGE } from './ui/Dialog';
+import { confirmDiscardThen, IMPORT_DISCARD_MESSAGE } from './ui/Dialog';
 import { PageHeader } from './ui/PageHeader';
 import { toPersianDigits } from '../utils/pagination';
 import { normalizeProductName } from '../domain/productName';
@@ -277,10 +277,16 @@ export function ImportWordView({
   }, [dirty]);
 
   const removeFile = (f: ImportFile) => {
-    if (!confirmDiscard(editsOf(f) > 0, IMPORT_DISCARD_MESSAGE)) return;
-    setFiles((prev) => prev.filter((x) => x.key !== f.key));
-    setSelectedKey((cur) => (cur === f.key ? null : cur));
-    setEditing((cur) => (cur?.key === f.key ? null : cur));
+    confirmDiscardThen(
+      editsOf(f) > 0,
+      () => {
+        setFiles((prev) => prev.filter((x) => x.key !== f.key));
+        setSelectedKey((cur) => (cur === f.key ? null : cur));
+        setEditing((cur) => (cur?.key === f.key ? null : cur));
+      },
+      IMPORT_DISCARD_MESSAGE,
+      'حذف فایل'
+    );
   };
 
   const initialForm = async (result: WordImportResult): Promise<ImportForm> => {

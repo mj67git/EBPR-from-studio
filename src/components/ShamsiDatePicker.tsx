@@ -88,15 +88,13 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
     parsedCurrent?.jd || todayParts.jd
   );
 
-  // Sync internal state when value prop changes
+  // Reset draft selection whenever the picker opens or the committed value changes
   useEffect(() => {
-    const p = parseShamsiString(value);
-    if (p) {
-      setViewYear(p.jy);
-      setViewMonth(p.jm);
-      setSelectedDay(p.jd);
-    }
-  }, [value]);
+    const p = parseShamsiString(value) || getTodayJalaliParts();
+    setViewYear(p.jy);
+    setViewMonth(p.jm);
+    setSelectedDay(p.jd);
+  }, [value, isOpen]);
 
   // Calculate position for portal popover
   const updatePosition = () => {
@@ -234,7 +232,9 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
 
   const handleSelectToday = () => {
     const today = getTodayJalaliParts();
-    commitDate(today.jy, today.jm, today.jd, true);
+    setViewYear(today.jy);
+    setViewMonth(today.jm);
+    setSelectedDay(today.jd);
   };
 
   const handleClear = (e?: React.MouseEvent) => {
@@ -352,7 +352,7 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
                     value={clampedDay}
                     onChange={(e) => {
                       const d = Number(e.target.value);
-                      commitDate(viewYear, viewMonth, d, false);
+                      setSelectedDay(d);
                     }}
                     className="w-full bg-slate-800 text-white border border-slate-700 focus:border-brand-400 rounded-lg px-2 py-1 font-mono-num font-bold outline-none cursor-pointer"
                   >
@@ -374,7 +374,8 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
                     onChange={(e) => {
                       const m = Number(e.target.value);
                       const maxD = getJalaliMonthLength(viewYear, m);
-                      commitDate(viewYear, m, Math.min(clampedDay, maxD), false);
+                      setViewMonth(m);
+                      setSelectedDay((d) => Math.min(d, maxD));
                     }}
                     className="w-full bg-slate-800 text-white border border-slate-700 focus:border-brand-400 rounded-lg px-1.5 py-1 font-bold outline-none cursor-pointer"
                   >
@@ -394,7 +395,8 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
                     onChange={(e) => {
                       const y = Number(e.target.value);
                       const maxD = getJalaliMonthLength(y, viewMonth);
-                      commitDate(y, viewMonth, Math.min(clampedDay, maxD), false);
+                      setViewYear(y);
+                      setSelectedDay((d) => Math.min(d, maxD));
                     }}
                     className="w-full bg-slate-800 text-white border border-slate-700 focus:border-brand-400 rounded-lg px-2 py-1 font-mono-num font-bold outline-none cursor-pointer"
                   >
@@ -476,10 +478,13 @@ export const ShamsiDatePicker: React.FC<ShamsiDatePickerProps> = ({
                       <button
                         key={day}
                         type="button"
-                        onClick={() => commitDate(viewYear, viewMonth, day, true)}
+                        onClick={() => setSelectedDay(day)}
+                        aria-pressed={isActivePreview}
                         className={`h-8 rounded-lg text-xs font-mono-num font-bold transition-colors flex items-center justify-center cursor-pointer ${
-                          isSelected || isActivePreview
+                          isActivePreview
                             ? 'bg-brand-900 text-white shadow-xs scale-105'
+                            : isSelected
+                            ? 'bg-brand-100 text-brand-900 border border-brand-400'
                             : isToday
                             ? 'bg-brand-50 text-brand-900 border border-brand-300'
                             : isFriday

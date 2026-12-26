@@ -100,6 +100,11 @@ export function useBatchIssuance(batch: BprProduct | undefined, onBatchChanged: 
       notifySuccess('چاپ مجدد تأیید شد.');
       await load();
     },
+    markPrintFailed: (copy: Issuance, reason: string) =>
+      run('markFailed', async () => {
+        await api('POST', `/issuances/${copy.id}/mark-failed`, { reason });
+        notifySuccess('وضعیت نسخه به «چاپ ناموفق» تغییر کرد.');
+      }),
   };
 }
 

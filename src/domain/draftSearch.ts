@@ -11,7 +11,7 @@ export interface DraftMatch {
   id: string;
   tab: EditorTab;
   rowId: string;
-  /** Where it is, in words («مراحل تولید · ۲») */
+  /** Where it is, in words («مراحل تولید، ۲») */
   where: string;
   /** The field's text, and the match in it */
   text: string;
@@ -34,7 +34,7 @@ const fa = (n: number) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'
 function slots(p: BprProduct): Slot[] {
   const out: Slot[] = [];
   p.manufacturingSteps.forEach((s, i) => {
-    const where = `مراحل تولید · ${fa(i + 1)}`;
+    const where = `مراحل تولید، ${fa(i + 1)}`;
     const step = (key: string, get: (x: typeof s) => string | undefined, put: (x: typeof s, v: string) => typeof s) =>
       out.push({
         key: `step:${s.id}:${key}`,
@@ -97,7 +97,7 @@ function slots(p: BprProduct): Slot[] {
           key: `${name}:${row.id}:${f}`,
           tab,
           rowId: row.id,
-          where: `${title} · ${fa(i + 1)}`,
+          where: `${title}، ${fa(i + 1)}`,
           get: (q) => String((q[name] as unknown as Array<{ id: string } & Record<string, unknown>>).find((x) => x.id === row.id)?.[f] ?? ''),
           set: (q, v) => ({ ...q, [name]: (q[name] as unknown as Array<{ id: string } & Record<string, unknown>>).map((x) => (x.id === row.id ? { ...x, [f]: v } : x)) }),
         })

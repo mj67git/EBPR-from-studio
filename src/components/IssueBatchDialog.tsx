@@ -17,7 +17,7 @@ import {
   parseShamsiString,
 } from '../utils/shamsiDate';
 import { ShamsiDatePicker } from './ShamsiDatePicker';
-import { confirmDiscard, Dialog } from './ui/Dialog';
+import { confirmDiscardThen, Dialog } from './ui/Dialog';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { useFieldErrors } from './ui/FieldErrors';
 import {
@@ -191,7 +191,8 @@ export const IssueBatchDialog: React.FC<IssueBatchDialogProps> = ({
   });
   const initialValues = useRef(values);
   const requestClose = () => {
-    if (!busy && confirmDiscard(!issued && values !== initialValues.current)) onClose();
+    if (busy) return;
+    confirmDiscardThen(!issued && values !== initialValues.current, onClose);
   };
   const scaledCount =
     mbr.bomItems.filter((b) => b.quantity?.scaling === 'PROPORTIONAL').length +

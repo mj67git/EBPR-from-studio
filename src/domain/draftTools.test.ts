@@ -22,7 +22,7 @@ const draft = (): BprProduct =>
 describe('find and replace across a draft', () => {
   it('finds a word in steps, tables and materials, never inside a parameter reference', () => {
     const hits = findInDraft(draft(), 'تولوئن');
-    expect(hits.map((h) => h.where)).toEqual(['مراحل تولید · ۱', 'مراحل تولید · ۲', 'مراحل تولید · ۲', 'مواد اولیه · ۱']);
+    expect(hits.map((h) => h.where)).toEqual(['مراحل تولید، ۱', 'مراحل تولید، ۲', 'مراحل تولید، ۲', 'مواد اولیه، ۱']);
     // The reference {v(تولوئن)} in step 1 is not among them: one match there, the plain word
     expect(hits[0].text.slice(hits[0].start, hits[0].end)).toBe('تولوئن');
     expect(hits[0].start).toBeGreaterThan(hits[0].text.indexOf('}'));

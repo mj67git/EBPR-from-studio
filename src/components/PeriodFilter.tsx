@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ReportPeriod } from '../domain/reportSeries';
 import { mergeParams, periodFromParams, periodParams, ReportParams, ReportParamsPatch } from '../domain/reportParams';
+import { EASE_OUT_EXPO } from './ui/MotionPanel';
 import { toPersianDigits } from '../utils/pagination';
 import { getTodayJalaliParts, SHAMSI_MONTHS } from '../utils/shamsiDate';
 import { ShamsiDatePicker } from './ShamsiDatePicker';
@@ -17,6 +19,8 @@ export function usePeriodFilter(
   options: { rolling?: boolean } = {}
 ): { period: ReportPeriod; controls: React.ReactNode } {
   const today = getTodayJalaliParts();
+  const pillId = useId();
+  const reduced = useReducedMotion();
   const [own, setOwn] = useState<ReportParams>({});
   const params = link?.params ?? own;
   const fallback: ReportPeriod['kind'] = options.rolling ? 'LAST12' : 'YEAR';
@@ -65,62 +69,82 @@ export function usePeriodFilter(
             role="radio"
             aria-checked={kind === k}
             onClick={() => setKind(k)}
-            className={`h-9 px-3 pointer-coarse:min-w-11 pointer-coarse:min-h-11 rounded-lg text-sm font-semibold cursor-pointer ${kind === k ? 'bg-white text-brand-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`relative h-9 px-3 pointer-coarse:min-w-11 pointer-coarse:min-h-11 rounded-lg text-sm font-semibold cursor-pointer transition-colors duration-150 ${kind === k ? 'text-brand-800' : 'text-slate-600 hover:text-slate-900'}`}
           >
-            {label}
+            {kind === k && (
+              <motion.span
+                layoutId={pillId}
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative">{label}</span>
           </button>
         ))}
       </div>
-      {kind !== 'RANGE' && kind !== 'LAST12' && (
-        <label className="space-y-1">
-          <span className="label">سال</span>
-          <select value={jy} onChange={(e) => setJy(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-24 text-sm">
-            {[...new Set([today.jy, ...years])]
-              .sort((a, b) => b - a)
-              .map((y) => (
-                <option key={y} value={y}>
-                  {toPersianDigits(y)}
-                </option>
-              ))}
-          </select>
-        </label>
-      )}
-      {kind === 'QUARTER' && (
-        <label className="space-y-1">
-          <span className="label">فصل</span>
-          <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)} className="field h-9 pointer-coarse:min-h-11 w-28 text-sm">
-            {['بهار', 'تابستان', 'پاییز', 'زمستان'].map((q, i) => (
-              <option key={q} value={i + 1}>
-                {q}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {kind === 'MONTH' && (
-        <label className="space-y-1">
-          <span className="label">ماه</span>
-          <select value={jm} onChange={(e) => setJm(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-32 text-sm">
-            {SHAMSI_MONTHS.map((m) => (
-              <option key={m.number} value={m.number}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {kind === 'RANGE' && (
-        <>
-          <label className="space-y-1">
-            <span className="label">از</span>
-            <ShamsiDatePicker value={fromFa} onChange={(v) => setFromFa(v)} compact />
-          </label>
-          <label className="space-y-1">
-            <span className="label">تا</span>
-            <ShamsiDatePicker value={toFa} onChange={(v) => setToFa(v)} compact />
-          </label>
-        </>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {kind !== 'LAST12' && (
+          <motion.div
+            key={kind}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: reduced ? 0.12 : 0.18, ease: EASE_OUT_EXPO } }}
+            exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
+            className="flex flex-wrap items-end gap-2"
+          >
+            {kind !== 'RANGE' && (
+              <label className="space-y-1">
+                <span className="label">سال</span>
+                <select value={jy} onChange={(e) => setJy(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-24 text-sm">
+                  {[...new Set([today.jy, ...years])]
+                    .sort((a, b) => b - a)
+                    .map((y) => (
+                      <option key={y} value={y}>
+                        {toPersianDigits(y)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            {kind === 'QUARTER' && (
+              <label className="space-y-1">
+                <span className="label">فصل</span>
+                <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)} className="field h-9 pointer-coarse:min-h-11 w-28 text-sm">
+                  {['بهار', 'تابستان', 'پاییز', 'زمستان'].map((q, i) => (
+                    <option key={q} value={i + 1}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {kind === 'MONTH' && (
+              <label className="space-y-1">
+                <span className="label">ماه</span>
+                <select value={jm} onChange={(e) => setJm(Number(e.target.value))} className="field h-9 pointer-coarse:min-h-11 w-32 text-sm">
+                  {SHAMSI_MONTHS.map((m) => (
+                    <option key={m.number} value={m.number}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {kind === 'RANGE' && (
+              <>
+                <label className="space-y-1">
+                  <span className="label">از</span>
+                  <ShamsiDatePicker value={fromFa} onChange={(v) => setFromFa(v)} compact />
+                </label>
+                <label className="space-y-1">
+                  <span className="label">تا</span>
+                  <ShamsiDatePicker value={toFa} onChange={(v) => setToFa(v)} compact />
+                </label>
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
   return { period, controls };

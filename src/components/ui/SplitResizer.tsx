@@ -91,11 +91,13 @@ export const SplitResizer: React.FC<SplitResizerProps> = ({
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('lostpointercapture', onUp);
     };
 
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
+    el.addEventListener('lostpointercapture', onUp);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -133,7 +135,7 @@ export const SplitResizer: React.FC<SplitResizerProps> = ({
       onPointerDown={onPointerDown}
       onDoubleClick={onReset}
       onKeyDown={onKeyDown}
-      className={`group relative z-20 shrink-0 w-3 pointer-coarse:w-5 cursor-col-resize select-none outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${className}`}
+      className={`group relative z-20 shrink-0 w-3 pointer-coarse:w-5 cursor-col-resize select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${className}`}
     >
       <span
         className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-px transition-colors ${

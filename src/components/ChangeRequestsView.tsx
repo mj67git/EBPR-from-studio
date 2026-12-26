@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Ban, CheckCircle2, ChevronLeft, ClipboardList, Clock, FilePlus2, FileText, FileUp, Plus, Search, X } from 'lucide-react';
 import {
   CHANGE_REQUEST_DECISIONS,
@@ -24,6 +25,7 @@ import { matchesSearch, searchTerms } from '../utils/search';
 import { EmptyState } from './ui/EmptyState';
 import { routeHash } from '../domain/route';
 import { ErrorNotice } from './ui/ErrorNotice';
+import { ViewPanel } from './ui/MotionPanel';
 
 const STATUS_CHIP: Record<ChangeRequestStatus, string> = {
   OPEN: 'chip-info',
@@ -303,104 +305,111 @@ export function ChangeRequestsView({
       {actionError && !editing && <ErrorNotice onDismiss={() => setActionError(null)}>{actionError}</ErrorNotice>}
 
       <div className="card overflow-hidden">
-        {visible.length === 0 ? (
-          requests.length === 0 ? (
-            <EmptyState
-              title="هنوز درخواستی ثبت نشده است"
-              hint={
-                canRegister
-                  ? 'اطلاعات فرم کاغذی F.07.00 را با «ثبت درخواست جدید» در بالای صفحه وارد کنید.'
-                  : 'درخواست‌های ثبت‌شده اینجا نمایش داده می‌شوند.'
-              }
-            />
-          ) : (
-            <EmptyState
-              title="درخواستی با این مشخصات پیدا نشد"
-              hint="جستجو یا فیلتر وضعیت را تغییر دهید."
-              icon={Search}
-              compact
-              action={
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setQuery(''); setStatusFilter(''); }}>
-                  <X className="w-4 h-4" aria-hidden="true" />
-                  پاک کردن جستجو و فیلتر
-                </button>
-              }
-            />
-          )
-        ) : (
-          <>
-            {/* Phones: one card per request, status and next step in view */}
-            <SortSelect columns={columns} sort={sort} onChange={setSortParam} className="md:hidden px-3 pt-3" />
-            <ul className="list-in md:hidden divide-y divide-slate-100">
-              {paged.items.map((r) => {
-                const x = cellsOf(r, true);
-                return (
-                  <li key={r.id}>
-                    <button type="button" onClick={() => openRequest(r.id)} className="w-full text-start p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-mono-num font-bold" dir="ltr">
-                          {r.requestNo}
-                        </span>
-                        {x.status}
-                      </span>
-                      <span className="block">{x.document}</span>
-                      <span className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                        <span>{typeFa(r)}</span>
-                        <span>واحد {r.requestingUnit}</span>
-                        <span>تصمیم: {decisionFa(r)}</span>
-                        <span className="font-mono-num">فرم {toPersianDigits(r.formDate)}</span>
-                        {x.age}
-                      </span>
+        <AnimatePresence mode="wait" initial={false}>
+          {visible.length === 0 ? (
+            <ViewPanel
+              key={`${statusFilter || 'ALL'}-${requests.length === 0 ? 'none' : 'no-match'}`}
+              panelKey={`${statusFilter || 'ALL'}-${requests.length === 0 ? 'none' : 'no-match'}`}
+            >
+              {requests.length === 0 ? (
+                <EmptyState
+                  title="هنوز درخواستی ثبت نشده است"
+                  hint={
+                    canRegister
+                      ? 'اطلاعات فرم کاغذی F.07.00 را با «ثبت درخواست جدید» در بالای صفحه وارد کنید.'
+                      : 'درخواست‌های ثبت‌شده اینجا نمایش داده می‌شوند.'
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title="درخواستی با این مشخصات پیدا نشد"
+                  hint="جستجو یا فیلتر وضعیت را تغییر دهید."
+                  icon={Search}
+                  compact
+                  action={
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setQuery(''); setStatusFilter(''); }}>
+                      <X className="w-4 h-4" aria-hidden="true" />
+                      پاک کردن جستجو و فیلتر
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="hidden md:block overflow-x-auto table-scroll">
-              <table className="table-ui">
-                <thead>
-                  <tr>
-                    {columns.map((c) => (
-                      <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
-                    ))}
-                    <th className="w-8">
-                      <span className="sr-only">باز کردن</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.items.map((r) => {
-                    const x = cellsOf(r);
-                    return (
-                      <tr
-                        key={r.id}
-                        onClick={() => openRequest(r.id)}
-                        className="group hover:bg-slate-50 cursor-pointer"
-                      >
-                        <td className="font-mono-num font-bold" dir="ltr">
-                          {/* The row opens with the mouse; the keyboard and screen readers open through this link */}
-                          <a href={routeHash({ view: 'CHANGE_REQUESTS', requestNo: r.requestNo })} onClick={(e) => e.preventDefault()} className="hover:underline">
+                  }
+                />
+              )}
+            </ViewPanel>
+          ) : (
+            <ViewPanel key={`${statusFilter || 'ALL'}-list`} panelKey={`${statusFilter || 'ALL'}-list`}>
+              {/* Phones: one card per request, status and next step in view */}
+              <SortSelect columns={columns} sort={sort} onChange={setSortParam} className="md:hidden px-3 pt-3" />
+              <ul className="md:hidden divide-y divide-slate-100">
+                {paged.items.map((r) => {
+                  const x = cellsOf(r, true);
+                  return (
+                    <li key={r.id}>
+                      <button type="button" onClick={() => openRequest(r.id)} className="w-full text-start p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-mono-num font-bold" dir="ltr">
                             {r.requestNo}
-                          </a>
-                        </td>
-                        <td className="font-mono-num">{toPersianDigits(r.formDate)}</td>
-                        <td>{typeFa(r)}</td>
-                        <td>{x.document}</td>
-                        <td>{r.requestingUnit}</td>
-                        <td>{decisionFa(r)}</td>
-                        <td>{x.status}</td>
-                        <td>{x.age}</td>
-                        <td className="text-slate-500 group-hover:text-brand-800">
-                          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                          </span>
+                          {x.status}
+                        </span>
+                        <span className="block">{x.document}</span>
+                        <span className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                          <span>{typeFa(r)}</span>
+                          <span>واحد {r.requestingUnit}</span>
+                          <span>تصمیم: {decisionFa(r)}</span>
+                          <span className="font-mono-num">فرم {toPersianDigits(r.formDate)}</span>
+                          {x.age}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden md:block overflow-x-auto table-scroll">
+                <table className="table-ui">
+                  <thead>
+                    <tr>
+                      {columns.map((c) => (
+                        <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
+                      ))}
+                      <th className="w-8">
+                        <span className="sr-only">باز کردن</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paged.items.map((r) => {
+                      const x = cellsOf(r);
+                      return (
+                        <tr
+                          key={r.id}
+                          onClick={() => openRequest(r.id)}
+                          className="group hover:bg-slate-50 cursor-pointer"
+                        >
+                          <td className="font-mono-num font-bold" dir="ltr">
+                            {/* The row opens with the mouse; the keyboard and screen readers open through this link */}
+                            <a href={routeHash({ view: 'CHANGE_REQUESTS', requestNo: r.requestNo })} onClick={(e) => e.preventDefault()} className="hover:underline">
+                              {r.requestNo}
+                            </a>
+                          </td>
+                          <td className="font-mono-num">{toPersianDigits(r.formDate)}</td>
+                          <td>{typeFa(r)}</td>
+                          <td>{x.document}</td>
+                          <td>{r.requestingUnit}</td>
+                          <td>{decisionFa(r)}</td>
+                          <td>{x.status}</td>
+                          <td>{x.age}</td>
+                          <td className="text-slate-500 group-hover:text-brand-800">
+                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </ViewPanel>
+          )}
+        </AnimatePresence>
         <Pager
           page={paged.page}
           pageCount={paged.pageCount}

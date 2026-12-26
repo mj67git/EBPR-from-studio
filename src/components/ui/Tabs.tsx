@@ -16,7 +16,7 @@ export function Tabs<T extends string>({
 }) {
   const pill = useId();
   return (
-    <div className="glass inline-flex flex-wrap items-center gap-1 p-1 rounded-xl" role="tablist" aria-label={label}>
+    <div className="bg-slate-100 border border-slate-200 inline-flex flex-wrap items-center gap-1 p-1 rounded-xl" role="tablist" aria-label={label}>
       {items.map(({ id, label: text, icon: Icon, count }) => {
         const active = id === value;
         return (

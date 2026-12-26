@@ -23,7 +23,7 @@ import { BprProduct } from '../types/bpr';
 import { toPersianDigits } from '../utils/pagination';
 import { formatShamsiDate, getTodayJalaliParts, toEnglishDigits } from '../utils/shamsiDate';
 import { ShamsiDatePicker } from './ShamsiDatePicker';
-import { confirmDiscard, Dialog } from './ui/Dialog';
+import { confirmDiscardThen, Dialog } from './ui/Dialog';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { RecordHistory } from './ui/Timeline';
 import { isoDay } from '../domain/reportSeries';
@@ -373,7 +373,7 @@ export function ComplaintDialog({
                     {onOpenBatch && complaint && (
                       <button
                         type="button"
-                        onClick={() => confirmDiscard(dirty) && onOpenBatch(linked.id)}
+                        onClick={() => confirmDiscardThen(dirty, () => onOpenBatch(linked.id))}
                         className="btn btn-sm btn-secondary"
                       >
                         <FileText className="w-4 h-4" />
@@ -701,7 +701,7 @@ export function ComplaintDialog({
               چاپ فرم شکایت
             </button>
           )}
-          <button type="button" onClick={() => confirmDiscard(dirty) && onClose()} className="btn btn-ghost">
+          <button type="button" onClick={() => confirmDiscardThen(dirty, onClose)} className="btn btn-ghost">
             {locked ? 'بستن' : 'انصراف'}
           </button>
           {!locked && (

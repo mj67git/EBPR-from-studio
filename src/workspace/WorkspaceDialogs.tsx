@@ -317,6 +317,7 @@ export function WorkspaceDialogs({ ws }: { ws: Workspace }) {
       {isReconciling && activeBatch && (
         <ReconciliationDialog
           batch={activeBatch}
+          openCopies={issuance.copies.filter((c) => c.status === 'ISSUED' || c.status === 'PRINTING')}
           onDone={() => {
             void issuance.load();
             void catalog.reload();

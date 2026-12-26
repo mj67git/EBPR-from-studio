@@ -8,6 +8,7 @@ export function EmptyState({
   icon: Icon = Inbox,
   action,
   compact = false,
+  className = '',
 }: {
   title: string;
   /** How the list gets filled */
@@ -15,15 +16,16 @@ export function EmptyState({
   icon?: React.ComponentType<{ className?: string }>;
   action?: React.ReactNode;
   compact?: boolean;
+  className?: string;
 }) {
   return (
-    <div className={`flex flex-col items-center justify-center text-center gap-2 ${compact ? 'py-6' : 'py-12'} px-4`}>
-      <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-100 text-slate-600">
-        <Icon className="w-5 h-5" />
+    <div className={`flex flex-col items-center justify-center text-center gap-1.5 ${compact ? 'py-6 print:py-2' : 'py-12 print:py-4'} px-4 ${className}`}>
+      <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-100 text-slate-500 print:hidden" aria-hidden="true">
+        <Icon className="w-4 h-4" />
       </span>
-      <div className="text-sm font-bold text-slate-800">{title}</div>
-      {hint && <p className="text-sm text-slate-600 max-w-md leading-relaxed">{hint}</p>}
-      {action && <div className="mt-1">{action}</div>}
+      <div className="text-sm font-semibold text-slate-800">{title}</div>
+      {hint && <p className="text-xs text-slate-600 max-w-md leading-relaxed">{hint}</p>}
+      {action && <div className="mt-1 no-print">{action}</div>}
     </div>
   );
 }

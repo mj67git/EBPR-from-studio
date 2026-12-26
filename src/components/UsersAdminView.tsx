@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Copy, Grid3x3, KeyRound, Lock, Save, Search, UserCog, UserPlus, Users } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import type { PublicUser } from '../api/types';
@@ -6,6 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ALL_ROLES, effectivePermissions, PERMISSION_LABELS_FA, Role, ROLE_LABELS_FA, RoleMatrix } from '../domain/permissions';
 import { RoleMatrixView } from './RoleMatrixView';
 import { Tabs } from './ui/Tabs';
+import { ViewPanel } from './ui/MotionPanel';
 import { SortColumn, SortTh, useTableSort } from './ui/SortableTable';
 import { UsersPageHeader } from './UsersPageHeader';
 import { EmptyState, SkeletonRows } from './ui/EmptyState';
@@ -14,7 +16,7 @@ import { matchesSearch, searchTerms } from '../utils/search';
 import { toPersianDigits } from '../utils/pagination';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { notifySuccess } from './ui/Toast';
-import { confirmDiscard, Dialog, ReasonDialog } from './ui/Dialog';
+import { confirmDiscardThen, Dialog, ReasonDialog } from './ui/Dialog';
 import { FormFooter } from './ui/FormLayout';
 import { SignatureDialog } from './SignatureDialog';
 import { isoFa } from '../domain/auditLabels';
@@ -278,159 +280,165 @@ export const UsersAdminView: React.FC<{
         <ErrorNotice onDismiss={() => setError(null)}>{error}</ErrorNotice>
       )}
 
-      {tab === 'MATRIX' &&
-        (roleMatrix ? (
-          <RoleMatrixView
-            matrix={roleMatrix.matrix}
-            defaults={roleMatrix.defaults}
-            canEdit={isAdmin}
-            activeUsersByRole={activeUsersByRole}
-            onSaved={async (matrix) => {
-              setRoleMatrix({ ...roleMatrix, matrix });
-              await refreshUser();
-            }}
-          />
+      <AnimatePresence mode="wait" initial={false}>
+        {tab === 'MATRIX' ? (
+          <ViewPanel key="MATRIX" panelKey="MATRIX">
+            <AnimatePresence mode="wait" initial={false}>
+              {roleMatrix ? (
+                <ViewPanel key="matrix-loaded" panelKey="matrix-loaded">
+                  <RoleMatrixView
+                    matrix={roleMatrix.matrix}
+                    defaults={roleMatrix.defaults}
+                    canEdit={isAdmin}
+                    activeUsersByRole={activeUsersByRole}
+                    onSaved={async (matrix) => {
+                      setRoleMatrix({ ...roleMatrix, matrix });
+                      await refreshUser();
+                    }}
+                  />
+                </ViewPanel>
+              ) : (
+                <ViewPanel key="matrix-loading" panelKey="matrix-loading" className="card">
+                  <SkeletonRows rows={8} columns={6} />
+                </ViewPanel>
+              )}
+            </AnimatePresence>
+          </ViewPanel>
         ) : (
-          <div className="card">
-            <SkeletonRows rows={8} columns={6} />
-          </div>
-        ))}
-
-      {tab === 'USERS' && (
-        <>
-          {issuedPassword && (
-            <div className="px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1">
-              <div className="font-bold">
-                رمز عبور موقت برای <span className="font-mono-num" dir="ltr">{issuedPassword.username}</span> (فقط یک‌بار نمایش داده می‌شود):
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono-num text-base font-bold select-all" dir="ltr">
-                  {issuedPassword.password}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary"
-                  onClick={() => void navigator.clipboard?.writeText(issuedPassword.password).then(() => notifySuccess('رمز موقت کپی شد.'))}
-                >
-                  <Copy className="w-4 h-4" />
-                  کپی
+          <ViewPanel key="USERS" panelKey="USERS" className="space-y-4">
+            {issuedPassword && (
+              <div className="px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1">
+                <div className="font-bold">
+                  رمز عبور موقت برای <span className="font-mono-num" dir="ltr">{issuedPassword.username}</span> (فقط یک‌بار نمایش داده می‌شود):
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono-num text-base font-bold select-all" dir="ltr">
+                    {issuedPassword.password}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => void navigator.clipboard?.writeText(issuedPassword.password).then(() => notifySuccess('رمز موقت کپی شد.'))}
+                  >
+                    <Copy className="w-4 h-4" />
+                    کپی
+                  </button>
+                </div>
+                <div className="text-emerald-800">کاربر باید در اولین ورود رمز عبور را تغییر دهد.</div>
+                <button type="button" onClick={() => setIssuedPassword(null)} className="font-bold underline cursor-pointer">
+                  بستن
                 </button>
               </div>
-              <div className="text-emerald-800">کاربر باید در اولین ورود رمز عبور را تغییر دهد.</div>
-              <button type="button" onClick={() => setIssuedPassword(null)} className="font-bold underline cursor-pointer">
-                بستن
-              </button>
+            )}
+
+            <div className="card flex flex-wrap items-center gap-2 p-3">
+              <SearchField value={query} onChange={setQuery} placeholder="جستجو: نام، نام کاربری یا سمت" className="flex-1 min-w-56" />
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as '' | Role)} className="field w-auto" aria-label="فیلتر نقش">
+                <option value="">همهٔ نقش‌ها</option>
+                {ALL_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS_FA[r]}
+                  </option>
+                ))}
+              </select>
+              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value as '' | UserState)} className="field w-auto" aria-label="فیلتر وضعیت">
+                <option value="">همهٔ وضعیت‌ها</option>
+                {USER_STATES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.titleFa}
+                  </option>
+                ))}
+              </select>
+              {users && (
+                <span className="muted whitespace-nowrap" role="status">
+                  {shown.length < users.length ? `${toPersianDigits(shown.length)} از ${toPersianDigits(users.length)} کاربر` : `${toPersianDigits(users.length)} کاربر`}
+                </span>
+              )}
+              {filtered && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setQuery('');
+                    setRoleFilter('');
+                    setStateFilter('');
+                  }}
+                >
+                  پاک کردن فیلترها
+                </button>
+              )}
             </div>
-          )}
 
-          <div className="card flex flex-wrap items-center gap-2 p-3">
-            <SearchField value={query} onChange={setQuery} placeholder="جستجو: نام، نام کاربری یا سمت" className="flex-1 min-w-56" />
-            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as '' | Role)} className="field w-auto" aria-label="فیلتر نقش">
-              <option value="">همهٔ نقش‌ها</option>
-              {ALL_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS_FA[r]}
-                </option>
-              ))}
-            </select>
-            <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value as '' | UserState)} className="field w-auto" aria-label="فیلتر وضعیت">
-              <option value="">همهٔ وضعیت‌ها</option>
-              {USER_STATES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.titleFa}
-                </option>
-              ))}
-            </select>
-            {users && (
-              <span className="muted whitespace-nowrap" role="status">
-                {shown.length < users.length ? `${toPersianDigits(shown.length)} از ${toPersianDigits(users.length)} کاربر` : `${toPersianDigits(users.length)} کاربر`}
-              </span>
-            )}
-            {filtered && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  setQuery('');
-                  setRoleFilter('');
-                  setStateFilter('');
-                }}
-              >
-                پاک کردن فیلترها
-              </button>
-            )}
-          </div>
-
-          <div className="card overflow-hidden">
-            {users === null ? (
-              <SkeletonRows columns={6} />
-            ) : (
-              <>
-                {/* Phones: one card per account, its actions in view */}
-                <ul className="md:hidden divide-y divide-slate-100">
-                  {sorted.map((u) => (
-                    <li key={u.id} className={`p-3 space-y-1.5 ${u.isActive ? '' : 'text-slate-600'}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-bold">{u.fullName}</div>
-                          <div className="text-xs text-slate-600">
-                            <span className="font-mono-num" dir="ltr">{u.username}</span>
-                            {u.jobTitle && `، ${u.jobTitle}`}
+            <div className="card overflow-hidden">
+              {users === null ? (
+                <SkeletonRows columns={6} />
+              ) : (
+                <>
+                  {/* Phones: one card per account, its actions in view */}
+                  <ul className="md:hidden divide-y divide-slate-100">
+                    {sorted.map((u) => (
+                      <li key={u.id} className={`p-3 space-y-1.5 ${u.isActive ? '' : 'text-slate-600'}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-bold">{u.fullName}</div>
+                            <div className="text-xs text-slate-600">
+                              <span className="font-mono-num" dir="ltr">{u.username}</span>
+                              {u.jobTitle && `، ${u.jobTitle}`}
+                            </div>
                           </div>
+                          {stateCell(u)}
                         </div>
-                        {stateCell(u)}
-                      </div>
-                      <div className="flex flex-wrap gap-1">{roleChips(u)}</div>
-                      <div className="text-xs text-slate-600">آخرین ورود: {lastLoginFa(u)}</div>
-                      {actionsOf(u)}
-                    </li>
-                  ))}
-                </ul>
-                <div className="hidden md:block overflow-x-auto table-scroll">
-                  <table className="table-ui">
-                    <thead>
-                      <tr>
-                        {columns.map((c) => (
-                          <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
-                        ))}
-                        <th scope="col">
-                          <span className="sr-only">اقدام</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sorted.map((u) => (
-                        <tr key={u.id} className={u.isActive ? '' : 'text-slate-600'}>
-                          <td className="font-bold">{u.fullName}</td>
-                          <td className="font-mono-num" dir="ltr">
-                            {u.username}
-                          </td>
-                          <td>{u.jobTitle}</td>
-                          <td>
-                            <div className="flex flex-wrap gap-1">{roleChips(u)}</div>
-                          </td>
-                          <td>{stateCell(u)}</td>
-                          <td className="whitespace-nowrap text-xs">{lastLoginFa(u)}</td>
-                          <td>{actionsOf(u)}</td>
+                        <div className="flex flex-wrap gap-1">{roleChips(u)}</div>
+                        <div className="text-xs text-slate-600">آخرین ورود: {lastLoginFa(u)}</div>
+                        {actionsOf(u)}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden md:block overflow-x-auto table-scroll">
+                    <table className="table-ui">
+                      <thead>
+                        <tr>
+                          {columns.map((c) => (
+                            <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
+                          ))}
+                          <th scope="col">
+                            <span className="sr-only">اقدام</span>
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-            {users !== null && shown.length === 0 && (
-              <EmptyState
-                title="کاربری با این مشخصات پیدا نشد"
-                hint="جستجو یا فیلتر نقش و وضعیت را تغییر دهید."
-                icon={Search}
-                compact
-              />
-            )}
-          </div>
-
-        </>
-      )}
+                      </thead>
+                      <tbody>
+                        {sorted.map((u) => (
+                          <tr key={u.id} className={u.isActive ? '' : 'text-slate-600'}>
+                            <td className="font-bold">{u.fullName}</td>
+                            <td className="font-mono-num" dir="ltr">
+                              {u.username}
+                            </td>
+                            <td>{u.jobTitle}</td>
+                            <td>
+                              <div className="flex flex-wrap gap-1">{roleChips(u)}</div>
+                            </td>
+                            <td>{stateCell(u)}</td>
+                            <td className="whitespace-nowrap text-xs">{lastLoginFa(u)}</td>
+                            <td>{actionsOf(u)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+              {users !== null && shown.length === 0 && (
+                <EmptyState
+                  title="کاربری با این مشخصات پیدا نشد"
+                  hint="جستجو یا فیلتر نقش و وضعیت را تغییر دهید."
+                  icon={Search}
+                  compact
+                />
+              )}
+            </div>
+          </ViewPanel>
+        )}
+      </AnimatePresence>
 
       {edit && !signing && (
         <Dialog
@@ -535,7 +543,7 @@ export const UsersAdminView: React.FC<{
               </p>
             </div>
             <FormFooter>
-              <button type="button" onClick={() => confirmDiscard(editDirty) && setEdit(null)} className="btn btn-secondary">
+              <button type="button" onClick={() => confirmDiscardThen(editDirty, () => setEdit(null))} className="btn btn-secondary">
                 انصراف
               </button>
               <button

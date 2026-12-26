@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   Archive,
@@ -31,9 +32,16 @@ import { Pager } from './ui/Pager';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, SkeletonRows } from './ui/EmptyState';
 import { SearchField } from './ui/SearchField';
+import { Tabs } from './ui/Tabs';
+import { BranchDisclosure } from './ui/branching-tree-nav';
 import { matchesSearch, searchTerms } from '../utils/search';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { scrollBehavior } from '../utils/motion';
+
+/** Shared ease-out curve from docs/redesign/DESIGN.md (--ease-out-expo) */
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+
+type InboxTab = 'ALL' | 'DECISIONS' | 'IN_PROGRESS' | 'WAITING';
 
 /** Short names of the sections for the summary at the top (the cards below carry the full titles) */
 const SECTION_SHORT: Record<InboxSectionId, string> = {
@@ -126,9 +134,13 @@ export function InboxView({
     [actionable, stageAlertDays, qualityAlertDays]
   );
   const waitingCount = sections.find((s) => s.id === 'WAITING_ON_OTHERS')?.items.length ?? 0;
+  const prefersReducedMotion = useReducedMotion();
   const [query, setQuery] = useState('');
   const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [activeTab, setActiveTab] = useState<InboxTab>('ALL');
   const [waitingForcedOpen, setWaitingForcedOpen] = useState(false);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const line = lineParam ?? '';
   const setLine = (v: string) => onLineParam?.(v || null);
   const clearFilters = () => {
@@ -142,10 +154,47 @@ export function InboxView({
     const ids = new Set(sections.flatMap((s) => s.items.map((i) => i.unitId)));
     return PRODUCTION_UNITS.filter((u) => ids.has(u.id));
   }, [sections]);
+
+  const tabCounts = useMemo(() => {
+    let decisions = 0;
+    let inProgress = 0;
+    let waiting = 0;
+    for (const s of sections) {
+      if (s.id === 'WAITING_ON_OTHERS') waiting += s.items.length;
+      else if (DECISIONS.has(s.id)) decisions += s.items.length;
+      else inProgress += s.items.length;
+    }
+    return { all: decisions + inProgress + waiting, decisions, inProgress, waiting };
+  }, [sections]);
+
+  const tabItems = useMemo(() => {
+    const items: Array<{ id: InboxTab; label: string; count?: number }> = [
+      { id: 'ALL', label: 'همه', count: tabCounts.all },
+    ];
+    if (tabCounts.decisions > 0) items.push({ id: 'DECISIONS', label: 'تصمیم و امضا', count: tabCounts.decisions });
+    if (tabCounts.inProgress > 0) items.push({ id: 'IN_PROGRESS', label: 'کارهای در جریان', count: tabCounts.inProgress });
+    if (tabCounts.waiting > 0) items.push({ id: 'WAITING', label: 'منتظر دیگران', count: tabCounts.waiting });
+    return items;
+  }, [tabCounts]);
+
+  // If the selected tab becomes empty after refresh/action, fall back smoothly to ALL
+  useEffect(() => {
+    if (activeTab !== 'ALL' && !tabItems.some((item) => item.id === activeTab)) {
+      setActiveTab('ALL');
+    }
+  }, [activeTab, tabItems]);
+
+  const tabScoped = useMemo(() => {
+    if (activeTab === 'ALL') return sections;
+    if (activeTab === 'DECISIONS') return sections.filter((s) => DECISIONS.has(s.id));
+    if (activeTab === 'WAITING') return sections.filter((s) => s.id === 'WAITING_ON_OTHERS');
+    return sections.filter((s) => !DECISIONS.has(s.id) && s.id !== 'WAITING_ON_OTHERS');
+  }, [sections, activeTab]);
+
   const shown = useMemo(() => {
-    if (!filtered) return sections;
+    if (!filtered) return tabScoped;
     const terms = searchTerms(query);
-    return sections
+    return tabScoped
       .map((s) => {
         const overdueAfter = overdueAfterOf(s.id, stageAlertDays, qualityAlertDays);
         return {
@@ -159,11 +208,25 @@ export function InboxView({
         };
       })
       .filter((s) => s.items.length > 0);
-  }, [sections, query, line, onlyOverdue, filtered, stageAlertDays, qualityAlertDays]);
+  }, [tabScoped, query, line, onlyOverdue, filtered, stageAlertDays, qualityAlertDays]);
   const ordered = useMemo(() => orderInboxSections(shown, stageAlertDays, qualityAlertDays), [shown, stageAlertDays, qualityAlertDays]);
   const shownActionableCount = shown.filter((s) => s.id !== 'WAITING_ON_OTHERS').reduce((n, s) => n + s.items.length, 0);
   const shownWaitingCount = shown.find((s) => s.id === 'WAITING_ON_OTHERS')?.items.length ?? 0;
   const allCount = total + waitingCount;
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
+  const flashSection = useCallback((id: string) => {
+    setHighlightedId(id);
+    if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedId((prev) => (prev === id ? null : prev));
+    }, 1400);
+  }, []);
 
   const jumpToSection = useCallback((id: string) => {
     if (id === 'WAITING_ON_OTHERS') setWaitingForcedOpen(true);
@@ -171,14 +234,25 @@ export function InboxView({
       const target = document.getElementById(`inbox-${id}`);
       target?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       target?.focus({ preventScroll: true });
+      flashSection(id);
     });
-  }, []);
+  }, [flashSection]);
 
-  // Arriving from a row of the dashboard's inbox tile: that section, not the top of the inbox
+  // Arriving from a row of the dashboard's inbox tile: ensure its tab is visible, then scroll & highlight
   useEffect(() => {
     if (!sectionParam || loading) return;
-    jumpToSection(sectionParam);
+    setActiveTab('ALL');
+    const timer = window.setTimeout(() => jumpToSection(sectionParam), 80);
+    return () => window.clearTimeout(timer);
   }, [sectionParam, loading, jumpToSection]);
+
+  const panelVariants = {
+    initial: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 },
+    animate: { opacity: 1, y: 0, transition: { duration: prefersReducedMotion ? 0.15 : 0.24, ease: EASE_OUT_EXPO } },
+    exit: prefersReducedMotion
+      ? { opacity: 0, transition: { duration: 0.12, ease: 'easeOut' as const } }
+      : { opacity: 0, y: -4, transition: { duration: 0.12, ease: 'easeIn' as const } },
+  };
 
   return (
     <div className="page">
@@ -218,133 +292,217 @@ export function InboxView({
         </ErrorNotice>
       )}
 
-      {loading && sections.length === 0 && (
-        <div className="card" role="status" aria-busy="true">
-          <span className="sr-only">در حال بارگذاری کارتابل…</span>
-          <SkeletonRows rows={4} columns={3} />
-        </div>
-      )}
-
-      {!loading && !loadError && sections.length === 0 && (
-        <div className="card p-8 flex flex-col items-center gap-2 text-center">
-          <CheckCircle2 className="w-8 h-8 text-emerald-600" aria-hidden="true" />
-          <div className="section-title">همه‌چیز انجام شده است</div>
-          <div className="muted">مورد جدیدی برای تأیید، چاپ یا پیگیری وجود ندارد.</div>
-        </div>
-      )}
-
-      {allCount > 0 && (
-        <div className="card flex flex-wrap items-center gap-2 p-3">
-          <SearchField value={query} onChange={setQuery} placeholder="جستجو در کارتابل: محصول، شماره بچ یا شرح" className="flex-1 min-w-56" />
-          {lines.length > 1 && (
-            <select value={line} onChange={(e) => setLine(e.target.value)} className="field h-9 pointer-coarse:min-h-11 w-auto text-sm" aria-label="فیلتر خط تولید">
-              <option value="">همهٔ خطوط</option>
-              {lines.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nameFa}
-                </option>
-              ))}
-            </select>
-          )}
-          {(totalLate > 0 || onlyOverdue) && (
-            <button
-              type="button"
-              onClick={() => setOnlyOverdue((v) => !v)}
-              aria-pressed={onlyOverdue}
-              className={`btn btn-sm h-9 pointer-coarse:min-h-11 shrink-0 ${onlyOverdue ? 'border border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'btn-secondary'}`}
-            >
-              <Clock className={`w-3.5 h-3.5 ${onlyOverdue ? 'text-amber-700' : 'text-slate-600'}`} aria-hidden="true" />
-              فقط دیرکردها
-              <span className={`font-mono-num text-xs px-1.5 py-0.5 rounded-full ${onlyOverdue ? 'bg-amber-200/80 text-amber-950' : 'bg-amber-50 text-amber-800'}`}>
-                {toPersianDigits(totalLate)}
-              </span>
-            </button>
-          )}
-          {filtered && (
-            <>
-              <span className="muted text-xs" role="status" aria-live="polite">
-                {`${toPersianDigits(shownActionableCount)} از ${toPersianDigits(total)} مورد منتظر اقدام شما`}
-                {waitingCount > 0 && `؛ ${toPersianDigits(shownWaitingCount)} از ${toPersianDigits(waitingCount)} مورد منتظر دیگران`}
-              </span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
-                onClick={clearFilters}
-              >
-                پاک کردن فیلترها
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      {!query.trim() && shown.length > 2 && (
-        <nav aria-label="بخش‌های کارتابل" className="card p-3 space-y-2">
-          {[
-            { label: 'منتظر تصمیم یا امضای شما', list: ordered.filter((s) => DECISIONS.has(s.id)) },
-            { label: 'کارهای در جریان', list: ordered.filter((s) => !DECISIONS.has(s.id)) },
-          ]
-            .filter((g) => g.list.length > 0)
-            .map((g) => (
-              <div key={g.label} className="sm:flex sm:items-center sm:gap-1.5">
-                <span className="block mb-1 sm:mb-0 text-xs font-semibold text-slate-600 sm:w-44 shrink-0">{g.label}</span>
-                <div className="relative flex flex-wrap items-center gap-1.5">
-                  {g.list.map((s) => {
-                    const Icon = SECTION_ICONS[s.id];
-                    const late = s.id === 'WAITING_ON_OTHERS' ? 0 : lateIn(s, stageAlertDays, qualityAlertDays);
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        title={s.title}
-                        onClick={() => jumpToSection(s.id)}
-                        className="btn btn-secondary btn-sm pointer-coarse:min-h-11 max-w-full"
-                      >
-                        <Icon className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />
-                        <span>{SECTION_SHORT[s.id]}</span>
-                        <span className="font-mono-num text-xs text-slate-600">{toPersianDigits(s.items.length)}</span>
-                        {late > 0 && (
-                          <span
-                            className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold font-mono-num text-amber-900"
-                            aria-label={`${toPersianDigits(late)} مورد دارای دیرکرد`}
-                          >
-                            <Clock className="w-3 h-3" aria-hidden="true" />
-                            {toPersianDigits(late)}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {loading && sections.length === 0 ? (
+          <motion.div
+            key="inbox-loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="card"
+            role="status"
+            aria-busy="true"
+          >
+            <span className="sr-only">در حال بارگذاری کارتابل…</span>
+            <SkeletonRows rows={4} columns={3} />
+          </motion.div>
+        ) : !loadError && sections.length === 0 ? (
+          <motion.div
+            key="inbox-empty"
+            variants={panelVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="card p-8 flex flex-col items-center gap-2 text-center"
+          >
+            <CheckCircle2 className="w-8 h-8 text-emerald-600" aria-hidden="true" />
+            <div className="section-title">همه‌چیز انجام شده است</div>
+            <div className="muted">مورد جدیدی برای تأیید، چاپ یا پیگیری وجود ندارد.</div>
+          </motion.div>
+        ) : allCount > 0 ? (
+          <motion.div
+            key="inbox-content"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="space-y-5"
+          >
+            {tabItems.length > 2 && (
+              <div className="overflow-x-auto pb-0.5">
+                <Tabs
+                  label="دسته‌بندی کارتابل"
+                  value={activeTab}
+                  onChange={(tab) => setActiveTab(tab)}
+                  items={tabItems}
+                />
               </div>
-            ))}
-        </nav>
-      )}
+            )}
 
-      {filtered && shown.length === 0 && (
-        <div className="card">
-          <EmptyState
-            title="موردی با این مشخصات در کارتابل نیست"
-            hint={onlyOverdue ? 'فیلتر «فقط دیرکردها» را بردارید یا جستجو را تغییر دهید.' : 'جستجو یا خط تولید را تغییر دهید.'}
-            icon={Search}
-            compact
-            action={<button type="button" className="btn btn-secondary btn-sm pointer-coarse:min-h-11" onClick={clearFilters}>پاک کردن فیلترها</button>}
-          />
-        </div>
-      )}
+            <div className="card flex flex-wrap items-center gap-2 p-3">
+              <SearchField value={query} onChange={setQuery} placeholder="جستجو در کارتابل: محصول، شماره بچ یا شرح" className="flex-1 min-w-56" />
+              {lines.length > 1 && (
+                <select value={line} onChange={(e) => setLine(e.target.value)} className="field h-9 pointer-coarse:min-h-11 w-auto text-sm" aria-label="فیلتر خط تولید">
+                  <option value="">همهٔ خطوط</option>
+                  {lines.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.nameFa}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(totalLate > 0 || onlyOverdue) && (
+                <button
+                  type="button"
+                  onClick={() => setOnlyOverdue((v) => !v)}
+                  aria-pressed={onlyOverdue}
+                  className={`btn btn-sm h-9 pointer-coarse:min-h-11 shrink-0 ${onlyOverdue ? 'border border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'btn-secondary'}`}
+                >
+                  <Clock className={`w-3.5 h-3.5 transition-colors duration-150 ${onlyOverdue ? 'text-amber-700' : 'text-slate-600'}`} aria-hidden="true" />
+                  فقط دیرکردها
+                  <span className={`font-mono-num text-xs px-1.5 py-0.5 rounded-full transition-colors duration-150 ${onlyOverdue ? 'bg-amber-200/80 text-amber-950' : 'bg-amber-50 text-amber-800'}`}>
+                    {toPersianDigits(totalLate)}
+                  </span>
+                </button>
+              )}
+              <AnimatePresence initial={false}>
+                {filtered && (
+                  <motion.div
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <span className="muted text-xs" role="status" aria-live="polite">
+                      {`${toPersianDigits(shownActionableCount)} از ${toPersianDigits(total)} مورد منتظر اقدام شما`}
+                      {waitingCount > 0 && `؛ ${toPersianDigits(shownWaitingCount)} از ${toPersianDigits(waitingCount)} مورد منتظر دیگران`}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+                      onClick={clearFilters}
+                    >
+                      پاک کردن فیلترها
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
-      {ordered.map((s) => (
-        <InboxSectionCard
-          key={s.id}
-          section={s}
-          filterKey={`${query}|${line}|${onlyOverdue}`}
-          forceOpen={filtered || (s.id === 'WAITING_ON_OTHERS' && waitingForcedOpen)}
-          onOpen={onOpen}
-          onDiscard={s.id === 'EDIT_DRAFT' ? onDiscardDraft : undefined}
-          stageAlertDays={stageAlertDays}
-          qualityAlertDays={qualityAlertDays}
-        />
-      ))}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeTab}
+                role="tabpanel"
+                aria-label={tabItems.find((t) => t.id === activeTab)?.label ?? 'کارتابل'}
+                variants={panelVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="space-y-5"
+              >
+                {!query.trim() && shown.length > 2 && (
+                  <nav aria-label="بخش‌های کارتابل" className="card p-3 space-y-2">
+                    {[
+                      { label: 'منتظر تصمیم یا امضای شما', list: ordered.filter((s) => DECISIONS.has(s.id)) },
+                      { label: 'کارهای در جریان', list: ordered.filter((s) => !DECISIONS.has(s.id)) },
+                    ]
+                      .filter((g) => g.list.length > 0)
+                      .map((g) => (
+                        <div key={g.label} className="sm:flex sm:items-center sm:gap-1.5">
+                          <span className="block mb-1 sm:mb-0 text-xs font-semibold text-slate-600 sm:w-44 shrink-0">{g.label}</span>
+                          <div className="relative flex flex-wrap items-center gap-1.5">
+                            {g.list.map((s) => {
+                              const Icon = SECTION_ICONS[s.id];
+                              const late = s.id === 'WAITING_ON_OTHERS' ? 0 : lateIn(s, stageAlertDays, qualityAlertDays);
+                              return (
+                                <button
+                                  key={s.id}
+                                  type="button"
+                                  title={s.title}
+                                  onClick={() => jumpToSection(s.id)}
+                                  className="btn btn-secondary btn-sm pointer-coarse:min-h-11 max-w-full"
+                                >
+                                  <Icon className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />
+                                  <span>{SECTION_SHORT[s.id]}</span>
+                                  <span className="font-mono-num text-xs text-slate-600">{toPersianDigits(s.items.length)}</span>
+                                  {late > 0 && (
+                                    <span
+                                      className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold font-mono-num text-amber-900"
+                                      aria-label={`${toPersianDigits(late)} مورد دارای دیرکرد`}
+                                    >
+                                      <Clock className="w-3 h-3" aria-hidden="true" />
+                                      {toPersianDigits(late)}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                  </nav>
+                )}
+
+                <AnimatePresence mode="wait" initial={false}>
+                  {filtered && shown.length === 0 ? (
+                    <motion.div
+                      key="filtered-empty"
+                      variants={panelVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      className="card"
+                    >
+                      <EmptyState
+                        title="موردی با این مشخصات در کارتابل نیست"
+                        hint={onlyOverdue ? 'فیلتر «فقط دیرکردها» را بردارید یا جستجو را تغییر دهید.' : 'جستجو یا خط تولید را تغییر دهید.'}
+                        icon={Search}
+                        compact
+                        action={<button type="button" className="btn btn-secondary btn-sm pointer-coarse:min-h-11" onClick={clearFilters}>پاک کردن فیلترها</button>}
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="filtered-sections"
+                      initial={false}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                      className="space-y-5"
+                    >
+                      {ordered.map((s, idx) => (
+                        <motion.div
+                          key={s.id}
+                          layout={prefersReducedMotion ? false : 'position'}
+                          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: prefersReducedMotion ? 0.15 : 0.24,
+                            delay: prefersReducedMotion ? 0 : Math.min(idx, 5) * 0.03,
+                            ease: EASE_OUT_EXPO,
+                          }}
+                        >
+                          <InboxSectionCard
+                            section={s}
+                            filterKey={`${activeTab}|${query}|${line}|${onlyOverdue}`}
+                            forceOpen={filtered || activeTab === 'WAITING' || (s.id === 'WAITING_ON_OTHERS' && waitingForcedOpen)}
+                            highlighted={highlightedId === s.id}
+                            onOpen={onOpen}
+                            onDiscard={s.id === 'EDIT_DRAFT' ? onDiscardDraft : undefined}
+                            stageAlertDays={stageAlertDays}
+                            qualityAlertDays={qualityAlertDays}
+                          />
+                        </motion.div>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            </AnimatePresence>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <LineBrowser>{children}</LineBrowser>
     </div>
@@ -383,9 +541,9 @@ function LineBrowser({ children }: { children: React.ReactNode }) {
           </span>
         </button>
       </h2>
-      <div id={bodyId} className={open ? '' : 'hidden'}>
-        {children}
-      </div>
+      <BranchDisclosure open={open}>
+        <div id={bodyId}>{children}</div>
+      </BranchDisclosure>
     </section>
   );
 }
@@ -394,6 +552,7 @@ function InboxSectionCard({
   section,
   filterKey,
   forceOpen = false,
+  highlighted = false,
   onOpen,
   onDiscard,
   stageAlertDays,
@@ -402,11 +561,13 @@ function InboxSectionCard({
   section: InboxSection;
   filterKey: string;
   forceOpen?: boolean;
+  highlighted?: boolean;
   stageAlertDays?: number;
   qualityAlertDays?: QualityAlertDays;
   onOpen: (item: InboxItem, section: InboxSectionId) => void;
   onDiscard?: (item: InboxItem) => void;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const muted = section.id === 'WAITING_ON_OTHERS';
   const isDecision = DECISIONS.has(section.id);
   const [sectionOpen, setSectionOpen] = useState(!muted);
@@ -429,10 +590,16 @@ function InboxSectionCard({
       id={`inbox-${section.id}`}
       tabIndex={-1}
       aria-labelledby={`inbox-title-${section.id}`}
-      className={`card overflow-hidden scroll-mt-20 focus-visible:outline-2 focus-visible:outline-brand-600 ${isDecision ? 'border-brand-200/90' : ''}`}
+      className={`card overflow-hidden scroll-mt-20 transition-[box-shadow,border-color] duration-300 focus-visible:outline-2 focus-visible:outline-brand-600 ${
+        highlighted
+          ? 'border-brand-400 ring-2 ring-brand-500/35 shadow-md'
+          : isDecision
+            ? 'border-brand-200/90'
+            : ''
+      }`}
     >
       <header
-        className={`flex flex-wrap items-center gap-2 px-4 py-3 ${bodyShown ? 'border-b border-slate-100' : ''} ${
+        className={`flex flex-wrap items-center gap-2 px-4 py-3 transition-colors duration-200 ${bodyShown ? 'border-b border-slate-100' : ''} ${
           isDecision ? 'bg-brand-50/40' : muted ? 'bg-slate-50/70' : ''
         }`}
       >
@@ -460,25 +627,40 @@ function InboxSectionCard({
             className="btn btn-ghost btn-sm pointer-coarse:min-h-11 ms-auto text-xs font-semibold text-brand-700"
           >
             {sectionOpen ? 'بستن' : 'نمایش'}
-            <ChevronDown className={`w-4 h-4 transition-transform ${sectionOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${sectionOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
         )}
       </header>
+      <AnimatePresence initial={false}>
       {bodyShown && (
-        <>
-          <ul id={listId} className="list-in divide-y divide-slate-100">
-            {rows.map((row) => {
+        <motion.div
+          key="section-body"
+          initial={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0.14 : 0.22, ease: EASE_OUT_EXPO }}
+          style={{ overflow: 'clip' }}
+        >
+          <ul id={listId} className="divide-y divide-slate-100">
+            {rows.map((row, rowIdx) => {
               const item = row[0];
               const waitingDays = row.map((lot) => daysSince(lot.sinceIso)).filter((value): value is number => value !== null);
               const days = waitingDays.length ? Math.max(...waitingDays) : null;
               const overdue = row.some((lot) => isOverdue(lot, overdueAfter));
               const unit = PRODUCTION_UNITS.find((u) => u.id === item.unitId);
               return (
-                <li
+                <motion.li
                   key={item.key}
+                  initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0.12 : 0.18,
+                    delay: prefersReducedMotion ? 0 : Math.min(rowIdx, 5) * 0.02,
+                    ease: EASE_OUT_EXPO,
+                  }}
                   // A single item opens from anywhere on its row (its button is the keyboard way); lots open from their own buttons
                   onClick={row.length > 1 ? undefined : () => onOpen(item, section.id)}
-                  className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 ${row.length > 1 ? '' : 'hover:bg-slate-50 cursor-pointer'}`}
+                  className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 transition-colors duration-150 ${row.length > 1 ? '' : 'hover:bg-slate-50 cursor-pointer'}`}
                 >
                   <div className="min-w-0 flex-1 sm:max-w-[38rem]">
                     <div className="flex flex-wrap items-center gap-2">
@@ -577,7 +759,7 @@ function InboxSectionCard({
                       </span>
                     )}
                   </div>
-                </li>
+                </motion.li>
               );
             })}
           </ul>
@@ -598,13 +780,14 @@ function InboxSectionCard({
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
               aria-controls={listId}
-              className="w-full min-h-10 pointer-coarse:min-h-11 py-2 text-xs font-semibold text-brand-800 hover:bg-slate-50 border-t border-slate-100 cursor-pointer"
+              className="w-full min-h-10 pointer-coarse:min-h-11 py-2 text-xs font-semibold text-brand-800 hover:bg-slate-50 border-t border-slate-100 transition-colors duration-150 cursor-pointer"
             >
               {expanded ? 'نمایش کمتر' : `نمایش همه (${toPersianDigits(allRows.length)} ردیف)`}
             </button>
           )}
-        </>
+        </motion.div>
       )}
+      </AnimatePresence>
     </section>
   );
 }

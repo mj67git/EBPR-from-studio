@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BprEditorDrawer } from '../lazyViews';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, List, CopyPlus, Factory, FileText, Loader2, Printer, RotateCcw, SlidersHorizontal, ChevronDown, Plus, History, MoreHorizontal, CalendarClock, ShieldCheck, FileUp, Blend, Package, Info, MessageSquareWarning, ScrollText } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, List, CopyPlus, Factory, FileText, Loader2, Printer, RotateCcw, ScanLine, SlidersHorizontal, ChevronDown, Plus, History, MoreHorizontal, CalendarClock, ShieldCheck, FileUp, Blend, Package, Info, MessageSquareWarning, ScrollText } from 'lucide-react';
 import { BprPageRenderer } from '../components/BprPageRenderer';
 import { BranchChevron, BranchDisclosure } from '../components/ui/branching-tree-nav';
 import { BatchTree } from '../components/BatchTree';
@@ -26,6 +26,7 @@ import { PRODUCTION_UNITS, PRODUCT_TYPES } from '../data/mockProducts';
 import { MBR_STATUS_LABELS_FA } from '../domain/mbr';
 import { QA_REVIEW_STATE_FA, isQaReviewPending } from '../domain/qaReview';
 import { isReprocessPending } from '../domain/reprocess';
+import { awaitsArchive } from '../domain/batch';
 import { awaitsPrint } from '../domain/issuance';
 import { ProductionUnitId } from '../types/bpr';
 import { toPersianDigits } from '../utils/pagination';
@@ -169,6 +170,7 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
     draftBaseMbr,
     draftBaseline,
     issuance,
+    setIsReconciling,
     activeRetention,
     activeComplaints,
     primaryAction,
@@ -778,6 +780,20 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                       {primaryAction.blockedReason}
                     </span>
                   )}
+                  {activeBatch &&
+                    awaitsArchive(activeBatch) &&
+                    can('batch.track') &&
+                    issuance.loaded &&
+                    issuance.issued.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setIsReconciling(true)}
+                        className="btn btn-secondary"
+                      >
+                        <ScanLine className="w-4 h-4" aria-hidden="true" />
+                        تطبیق نسخه‌های باز
+                      </button>
+                    )}
                   {primaryAction && (
                     <button
                       type="button"
@@ -1081,6 +1097,8 @@ export function LineWorkspace({ ws }: { ws: Workspace }) {
                   batchId={activeBatch.id}
                   canRender={fitStatus.state === 'FITTED' && !documentLoading}
                   settled={activeBatch.status === 'ARCHIVED' || !!activeBatch.destruction}
+                  highlightOpen={awaitsArchive(activeBatch)}
+                  onReconcile={() => setIsReconciling(true)}
                 />
               )}
             </div>

@@ -1,5 +1,6 @@
 import { SavedViews } from './SavedViews';
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Activity, AlertTriangle, Archive, ChevronLeft, Factory, FileSpreadsheet, Loader2, Pencil, X } from 'lucide-react';
 import { PRODUCTION_UNITS } from '../data/mockProducts';
 import type { FirstPrints } from '../domain/issuance';
@@ -25,6 +26,7 @@ import { useReportExport } from '../hooks/useReportExport';
 import { useVisibleUnits } from '../hooks/useVisibleUnits';
 import { StageDurationReport } from './StageDurationReport';
 import { scrollBehavior } from '../utils/motion';
+import { ViewPanel } from './ui/MotionPanel';
 
 type Filter = 'ALERTS' | MonitorStage;
 
@@ -378,101 +380,108 @@ export function BatchMonitorView({
             <SearchField value={search} onChange={setSearch} placeholder="شماره بچ یا نام محصول…" className="w-full sm:w-64" />
           </div>
         </header>
-        {paged.items.length === 0 ? (
-          search.trim() ? (
-            <EmptyState
-              compact
-              title={`بچی با «${search.trim()}» در این نما یافت نشد`}
-              hint={`جست‌وجو در «${listFa}» و «${lineFa}» انجام شد. عبارت را بررسی کنید یا محدودهٔ پایش را تغییر دهید.`}
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearch('')}>
-                    <X className="w-4 h-4" aria-hidden="true" />
-                    پاک کردن جستجو
-                  </button>
-                  {filter !== 'ALERTS' && (
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilter('ALERTS')}>
-                      همهٔ هشدارها
-                    </button>
-                  )}
-                </div>
-              }
-            />
-          ) : (
-            <EmptyState
-              compact
-              title={filter === 'ALERTS' ? 'هشداری وجود ندارد' : 'بچی در این مرحله نیست'}
-              hint={line === 'ALL' ? 'کاشی دیگری را انتخاب کنید تا بچ‌های آن مرحله نمایش داده شود.' : 'کاشی یا خط تولید دیگری را انتخاب کنید.'}
-            />
-          )
-        ) : (
-          <>
-            {/* Phones: one card per batch, everything in view without scrolling sideways */}
-            <SortSelect columns={columns} sort={sort} onChange={setSortParam} className="md:hidden px-4 pt-3" />
-            <ul className="md:hidden divide-y divide-slate-100 text-sm">
-              {paged.items.map((r) => {
-                const c = cellsOf(r, true);
-                return (
-                  <li key={r.batch.id} className="p-3.5 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div>{c.batchNo}</div>
-                        {c.product}
-                      </div>
-                      {c.days}
+        <AnimatePresence mode="wait" initial={false}>
+          {paged.items.length === 0 ? (
+            <ViewPanel
+              key={`${filter}-${search.trim() ? 'no-match' : 'empty'}`}
+              panelKey={`${filter}-${search.trim() ? 'no-match' : 'empty'}`}
+            >
+              {search.trim() ? (
+                <EmptyState
+                  compact
+                  title={`بچی با «${search.trim()}» در این نما یافت نشد`}
+                  hint={`جست‌وجو در «${listFa}» و «${lineFa}» انجام شد. عبارت را بررسی کنید یا محدودهٔ پایش را تغییر دهید.`}
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearch('')}>
+                        <X className="w-4 h-4" aria-hidden="true" />
+                        پاک کردن جستجو
+                      </button>
+                      {filter !== 'ALERTS' && (
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilter('ALERTS')}>
+                          همهٔ هشدارها
+                        </button>
+                      )}
                     </div>
-                    <div>{c.stageBadge}</div>
-                    <div className="text-xs">{c.dates}</div>
-                    {c.retention && (
-                      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
-                        <div>
-                          <div className="text-xs text-slate-600 mb-1">تاریخ انقضا</div>
-                          {c.expiry}
+                  }
+                />
+              ) : (
+                <EmptyState
+                  compact
+                  title={filter === 'ALERTS' ? 'هشداری وجود ندارد' : 'بچی در این مرحله نیست'}
+                  hint={line === 'ALL' ? 'کاشی دیگری را انتخاب کنید تا بچ‌های آن مرحله نمایش داده شود.' : 'کاشی یا خط تولید دیگری را انتخاب کنید.'}
+                />
+              )}
+            </ViewPanel>
+          ) : (
+            <ViewPanel key={`${filter}-list`} panelKey={`${filter}-list`}>
+              {/* Phones: one card per batch, everything in view without scrolling sideways */}
+              <SortSelect columns={columns} sort={sort} onChange={setSortParam} className="md:hidden px-4 pt-3" />
+              <ul className="md:hidden divide-y divide-slate-100 text-sm">
+                {paged.items.map((r) => {
+                  const c = cellsOf(r, true);
+                  return (
+                    <li key={r.batch.id} className="p-3.5 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div>{c.batchNo}</div>
+                          {c.product}
                         </div>
-                        <div>
-                          <div className="text-xs text-slate-600 mb-1">سررسید امحا</div>
-                          <div>{c.due}</div>
-                        </div>
+                        {c.days}
                       </div>
-                    )}
-                    {c.action && <div className="pt-1">{c.action}</div>}
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="hidden md:block overflow-x-auto table-scroll">
-              <table className="table-ui">
-                <thead>
-                  <tr>
-                    {columns.map((c) => (
-                      <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} className="p-3" />
-                    ))}
-                    <th scope="col" className="p-3">
-                      <span className="sr-only">اقدام</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.items.map((r) => {
-                    const c = cellsOf(r, false);
-                    return (
-                      <tr key={r.batch.id}>
-                        <td className="p-3">{c.batchNo}</td>
-                        <td className="p-3">{c.product}</td>
-                        <td className="p-3">{c.stageBadge}</td>
-                        <td className="p-3">{c.days}</td>
-                        <td className="p-3">{c.dates}</td>
-                        <td className="p-3">{c.expiry}</td>
-                        <td className="p-3">{c.due}</td>
-                        <td className="p-3 text-end">{c.action}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                      <div>{c.stageBadge}</div>
+                      <div className="text-xs">{c.dates}</div>
+                      {c.retention && (
+                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+                          <div>
+                            <div className="text-xs text-slate-600 mb-1">تاریخ انقضا</div>
+                            {c.expiry}
+                          </div>
+                          <div>
+                            <div className="text-xs text-slate-600 mb-1">سررسید امحا</div>
+                            <div>{c.due}</div>
+                          </div>
+                        </div>
+                      )}
+                      {c.action && <div className="pt-1">{c.action}</div>}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden md:block overflow-x-auto table-scroll">
+                <table className="table-ui">
+                  <thead>
+                    <tr>
+                      {columns.map((c) => (
+                        <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} className="p-3" />
+                      ))}
+                      <th scope="col" className="p-3">
+                        <span className="sr-only">اقدام</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paged.items.map((r) => {
+                      const c = cellsOf(r, false);
+                      return (
+                        <tr key={r.batch.id}>
+                          <td className="p-3">{c.batchNo}</td>
+                          <td className="p-3">{c.product}</td>
+                          <td className="p-3">{c.stageBadge}</td>
+                          <td className="p-3">{c.days}</td>
+                          <td className="p-3">{c.dates}</td>
+                          <td className="p-3">{c.expiry}</td>
+                          <td className="p-3">{c.due}</td>
+                          <td className="p-3 text-end">{c.action}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </ViewPanel>
+          )}
+        </AnimatePresence>
         <Pager
           page={paged.page}
           pageCount={paged.pageCount}

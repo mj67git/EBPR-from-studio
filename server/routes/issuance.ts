@@ -98,6 +98,14 @@ export function issuanceRoutes(db: Db, issuance: IssuanceService): Router {
   );
 
   router.post(
+    '/issuances/:id/mark-failed',
+    requirePermission('issuance.approve'),
+    route(async (req, res) => {
+      res.json({ issuance: await issuance.markPrintFailed(req.actor!, req.params.id, String(req.body?.reason ?? '')) });
+    })
+  );
+
+  router.post(
     '/batches/:id/reconciliation/check',
     requirePermission('batch.track'),
     route(async (req, res) => {

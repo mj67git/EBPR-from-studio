@@ -179,7 +179,7 @@ export function AppHeader({
 
   return (
     <>
-      <header className="no-print sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center gap-2 lg:gap-4">
+      <header className="no-print sticky top-0 z-30 h-14 md:h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center gap-2 lg:gap-4">
         <button
           type="button"
           onClick={() => onNavigate(homeView)}
@@ -267,7 +267,7 @@ function DivisionSwitch({ division }: { division: ShownDivision }) {
     { id: 'FINISHED' as const, label: 'Finish', icon: FlaskConical },
   ];
   return (
-    <div role="group" aria-label="بخش نمایش‌داده‌شده" className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-50 border border-brand-100 p-1">
+    <div role="group" aria-label="بخش نمایش‌داده‌شده" className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-brand-50 border border-brand-100 p-1">
       {options.map(({ id, label, icon: Icon }) => {
         const on = shown === id;
         return (
@@ -277,12 +277,12 @@ function DivisionSwitch({ division }: { division: ShownDivision }) {
             onClick={() => !on && changeScreen(() => choose(id))}
             aria-pressed={on}
             title={DIVISION_LABELS_FA[id]}
-            className={`relative inline-flex items-center gap-1.5 h-9 px-3 sm:px-5 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+            className={`relative inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 sm:px-4 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
               on ? 'text-white' : 'text-brand-900 hover:bg-white/70'
             }`}
           >
             {/* The chosen division's fill slides across */}
-            {on && <motion.span layoutId="division-thumb" transition={SLIDE} className="absolute inset-0 rounded-full bg-brand-800 shadow-sm" aria-hidden="true" />}
+            {on && <motion.span layoutId="division-thumb" transition={SLIDE} className="absolute inset-0 rounded-lg bg-brand-800 shadow-sm" aria-hidden="true" />}
             <Icon className="relative w-4 h-4 max-sm:hidden" aria-hidden="true" />
             <span className="relative" dir="ltr">{label}</span>
           </button>
@@ -651,7 +651,7 @@ function BottomBar({
   const cell = 'relative flex-1 h-full inline-flex flex-col items-center justify-center gap-1 ui-nav-item cursor-pointer';
   return (
     <nav
-      className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 flex items-stretch h-16"
+      className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 flex items-stretch h-14"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="بخش‌های اصلی"
     >

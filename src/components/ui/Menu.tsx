@@ -52,8 +52,10 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<'first' | 'last' | null>(null);
   // A floating panel sits by its trigger: under it, or above it when there is no room below
   const place = () => {
     const r = triggerRef.current?.getBoundingClientRect();
@@ -62,10 +64,36 @@ export function Menu({
     const roomBelow = window.innerHeight - r.bottom;
     setAt(roomBelow > 360 || roomBelow > r.top ? { top: r.bottom + 4, left: r.left } : { bottom: window.innerHeight - r.top + 4, left: r.left });
   };
-  const toggle = () => {
-    if (floating && !open) place();
-    setOpen((v) => !v);
+  const openMenu = (focusTarget: 'first' | 'last' | null = null) => {
+    if (floating) place();
+    pendingFocus.current = focusTarget;
+    setOpen(true);
   };
+  const closeMenu = (restoreFocus = false) => {
+    pendingFocus.current = null;
+    setOpen(false);
+    if (restoreFocus) requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+  };
+  const toggle = () => {
+    if (open) closeMenu(false);
+    else openMenu(null);
+  };
+  const getItems = () =>
+    Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+
+  // Move focus into the menu when opened via keyboard
+  useEffect(() => {
+    if (!open || !pendingFocus.current) return;
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    const frame = requestAnimationFrame(() => {
+      const items = getItems();
+      if (!items.length) return;
+      (target === 'last' ? items[items.length - 1] : items[0]).focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
   // It follows its trigger when the page or a list scrolls, and closes once the trigger is out of view
   useEffect(() => {
     if (!open || !floating) return;
@@ -80,9 +108,14 @@ export function Menu({
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      if (!ref.current?.contains(e.target as Node)) closeMenu(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMenu(true);
+      }
+    };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
     return () => {
@@ -90,6 +123,41 @@ export function Menu({
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (open) getItems()[0]?.focus({ preventScroll: true });
+      else openMenu('first');
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (open) {
+        const items = getItems();
+        items[items.length - 1]?.focus({ preventScroll: true });
+      } else openMenu('last');
+    }
+  };
+
+  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = getItems();
+    if (!items.length) return;
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[idx < 0 ? 0 : (idx + 1) % items.length].focus({ preventScroll: true });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length].focus({ preventScroll: true });
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus({ preventScroll: true });
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus({ preventScroll: true });
+    } else if (e.key === 'Tab') {
+      closeMenu(false);
+    }
+  };
 
   const resolvedGroups = typeof groups === 'function' ? (open ? groups() : null) : groups;
   const visible = resolvedGroups ? resolvedGroups.filter((g) => g.entries.length > 0) : [];
@@ -101,6 +169,7 @@ export function Menu({
         ref={triggerRef}
         type="button"
         onClick={toggle}
+        onKeyDown={onTriggerKeyDown}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={triggerLabel}
@@ -113,8 +182,10 @@ export function Menu({
       <AnimatePresence>
       {open && (
         <motion.div
+          ref={panelRef}
           role="menu"
-          className={`glass glass-menu ${
+          onKeyDown={onMenuKeyDown}
+          className={`bg-white border border-slate-200 ${
             /* align is an explicit physical edge prop ('left' | 'right') matched by transformOrigin */
             floating ? 'fixed max-h-[70vh] overflow-y-auto' : `absolute ${align === 'left' ? 'left-0' : 'right-0'} ${placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-1'}`
           } ${width} rounded-xl shadow-xl py-1.5 z-40`}
@@ -138,7 +209,7 @@ export function Menu({
                   disabled={disabled}
                   title={hint}
                   onClick={() => {
-                    setOpen(false);
+                    closeMenu(true);
                     onSelect();
                   }}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-start cursor-pointer transition-colors disabled:cursor-not-allowed ${

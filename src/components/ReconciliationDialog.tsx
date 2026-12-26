@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, FileUp, Loader2, PenLine, ScanLine, XCircle } from 'lucide-react';
 import { api, ApiError, authHeaders } from '../api/client';
 import type { BatchDocumentMeta } from '../api/types';
-import { ReconciliationReport, SCAN_STATUS_LABELS_FA } from '../domain/issuance';
+import { Issuance, ISSUANCE_STATUS_LABELS_FA, ReconciliationReport, SCAN_STATUS_LABELS_FA } from '../domain/issuance';
 import { BprProduct } from '../types/bpr';
 import { toPersianDigits } from '../utils/pagination';
 import { SignatureDialog } from './SignatureDialog';
@@ -13,6 +13,8 @@ import { notifySuccess } from './ui/Toast';
 
 interface ReconciliationDialogProps {
   batch: BprProduct;
+  /** Open printed copies (ISSUED / PRINTING) that must be closed before archiving */
+  openCopies?: Issuance[];
   onDone: () => void;
   onClose: () => void;
 }
@@ -22,7 +24,7 @@ interface ReconciliationDialogProps {
  * barcode scanner (types the code and Enter) or from a scanned PDF of the whole record.
  * The server verifies every code; the result is e-signed and the scan archived.
  */
-export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batch, onDone, onClose }) => {
+export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batch, openCopies = [], onDone, onClose }) => {
   const [codes, setCodes] = useState<string[]>([]);
   const [scannerInput, setScannerInput] = useState('');
   const [report, setReport] = useState<ReconciliationReport | null>(null);
@@ -105,8 +107,23 @@ export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batc
       documentId = data.document.id;
       uploadedDocumentId.current = documentId;
     }
-    await api('POST', `/batches/${batch.id}/reconciliation`, { codes, note, documentId, password });
-    notifySuccess(`صفحات دریافت‌شدهٔ بچ ${batch.batchNo} ثبت شدند. نسخه‌های ناقص تا دریافت همهٔ صفحات باز می‌مانند.`);
+    const result = await api<{ record?: { report?: ReconciliationReport } }>('POST', `/batches/${batch.id}/reconciliation`, {
+      codes,
+      note,
+      documentId,
+      password,
+    });
+    const remaining = result.record?.report?.outstandingCopies?.length ?? 0;
+    const hasPrinting = openCopies.some((copy) => copy.status === 'PRINTING');
+    if (remaining === 0 && !hasPrinting) {
+      notifySuccess(`تمام نسخه‌های چاپی باز بچ ${batch.batchNo} تطبیق شدند؛ اکنون می‌توانید بایگانی را ثبت کنید.`);
+    } else {
+      notifySuccess(
+        remaining > 0
+          ? `صفحات دریافت‌شدهٔ بچ ${batch.batchNo} ثبت شدند؛ ${toPersianDigits(remaining)} نسخه هنوز باز است.`
+          : `صفحات دریافت‌شدهٔ بچ ${batch.batchNo} ثبت شدند. نسخه‌های ناقص تا دریافت همهٔ صفحات باز می‌مانند.`
+      );
+    }
     onDone();
     onClose();
   };
@@ -149,7 +166,37 @@ export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batc
           ]}
         />
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 grid gap-5 md:grid-cols-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {openCopies.length > 0 && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs space-y-1.5">
+              <div className="font-bold text-slate-800">
+                نسخه‌های باز نیازمند تطبیق ({toPersianDigits(openCopies.length)})
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {openCopies.map((copy) => (
+                  <span
+                    key={copy.id}
+                    className={`chip ${copy.status === 'PRINTING' ? 'chip-warning' : 'chip-info'}`}
+                  >
+                    <span className="font-mono-num font-bold" dir="ltr">
+                      {copy.serial}
+                    </span>
+                    <span>
+                      — {copy.pages ? `صفحات ${toPersianDigits(copy.pages.join('، '))}` : 'کل سند'}
+                      {copy.status === 'PRINTING' ? ` (${ISSUANCE_STATUS_LABELS_FA.PRINTING})` : ''}
+                    </span>
+                  </span>
+                ))}
+              </div>
+              {openCopies.some((copy) => copy.status === 'PRINTING') && (
+                <div className="text-amber-900 leading-5">
+                  نسخهٔ «در حال چاپ» با اسکن QR بسته نمی‌شود؛ اگر چاپ متوقف شده است، از جدول نسخه‌های چاپی کنترل‌شده گزینهٔ «ثبت چاپ ناموفق» را بزنید.
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-3.5">
             <label className="block space-y-1.5">
               <FieldLabel>بارکدخوان (هر کد + Enter)</FieldLabel>
@@ -280,6 +327,7 @@ export const ReconciliationDialog: React.FC<ReconciliationDialogProps> = ({ batc
                   : `صفحات ناموجود: ${toPersianDigits(report.missingPages.join('، ')) || '—'}`}
               </div>
             )}
+          </div>
           </div>
         </div>
 

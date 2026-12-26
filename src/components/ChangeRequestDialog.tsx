@@ -17,7 +17,7 @@ import { MasterBatchRecord } from '../types/bpr';
 import { toPersianDigits } from '../utils/pagination';
 import { formatShamsiDate, getTodayJalaliParts } from '../utils/shamsiDate';
 import { ShamsiDatePicker } from './ShamsiDatePicker';
-import { confirmDiscard, Dialog } from './ui/Dialog';
+import { confirmDiscardThen, Dialog } from './ui/Dialog';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { RecordHistory } from './ui/Timeline';
 import { changeRequestTimeline } from '../domain/recordTimeline';
@@ -418,7 +418,7 @@ export function ChangeRequestDialog({
             ) : undefined
           }
         >
-          <button type="button" onClick={() => confirmDiscard(dirty) && onClose()} className="btn btn-ghost">
+          <button type="button" onClick={() => confirmDiscardThen(dirty, onClose)} className="btn btn-ghost">
             {readOnly ? 'بستن' : 'انصراف'}
           </button>
           {!readOnly && (

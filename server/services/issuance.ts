@@ -383,6 +383,27 @@ export function createIssuanceService(db: Db, renderPdf: PdfRenderer) {
       return printCopy(actor, copy, batch);
     },
 
+    /** Marks a copy stuck in PRINTING as FAILED (e.g. after a server restart mid-render) with a required reason */
+    async markPrintFailed(actor: Actor, issuanceId: string, reason: string) {
+      const trimmed = reason.trim();
+      if (!trimmed) throw new MbrWorkflowError('ثبت دلیل ناموفق بودن چاپ الزامی است.');
+      return withTransaction(db, async (tx) => {
+        const current = await getIssuance(tx, issuanceId, true);
+        if (current.status !== 'PRINTING') {
+          throw new MbrWorkflowError('فقط نسخهٔ در حال چاپ قابل ثبت به‌عنوان چاپ ناموفق است.');
+        }
+        await tx.query(`UPDATE issuances SET status = 'FAILED', void_reason = $2 WHERE id = $1`, [issuanceId, trimmed]);
+        await appendAudit(tx, actor, {
+          action: 'COPY_PRINT_FAILED',
+          entityType: 'BATCH',
+          entityId: current.batchId,
+          reason: trimmed,
+          details: { serial: current.serial, manualRecovery: true },
+        });
+        return getIssuance(tx, issuanceId);
+      });
+    },
+
     /** Checks scanned page codes without recording anything */
     async checkPages(batchId: string, codes: string[]): Promise<ReconciliationReport> {
       const k = await key();

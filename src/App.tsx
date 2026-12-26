@@ -1,15 +1,19 @@
 import { UsersPageHeader } from './components/UsersPageHeader';
 import { TrackingSaveNotice } from './components/TrackingSaveNotice';
 import React, { Suspense, useMemo } from 'react';
-import { MotionConfig } from 'framer-motion';
-import { AuditTrailView, BatchMonitorView, BprStatisticsDashboard, ChangeDashboard, ChangeRequestsView, ComplaintsView, ImportWordView, DashboardView, SettingsView, UsersAdminView } from './lazyViews';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
+import { AuditTrailView, BatchMonitorView, BprStatisticsDashboard, ChangeDashboard, ImportWordView, DashboardView, SettingsView, UsersAdminView } from './lazyViews';
 import { ChevronLeft, Factory, PackagePlus, Plus, FileUp } from 'lucide-react';
 import { AppHeader, AppSidebar } from './components/AppHeader';
+import { ChangeRequestsView } from './components/ChangeRequestsView';
+import { ComplaintsView } from './components/ComplaintsView';
 import { Tabs } from './components/ui/Tabs';
+import { ViewPanel } from './components/ui/MotionPanel';
 import { ErrorNotice } from './components/ui/ErrorNotice';
 import { SkeletonRows, SkeletonTiles } from './components/ui/EmptyState';
 import { GlobalSearch } from './components/GlobalSearch';
 import { Toaster } from './components/ui/Toast';
+import { ConfirmHost } from './components/ui/Dialog';
 import { SectionTrailContext } from './components/ui/SectionTrail';
 import { goTo } from './domain/navigation';
 import { InboxView } from './components/InboxView';
@@ -38,10 +42,6 @@ export default function App() {
     () => (catalog.store && division.shown ? recordsOfUnits(catalog.store, unitsOf([division.shown]).map((u) => u.id)) : catalog.store),
     [catalog.store, division.shown]
   );
-  const shownCatalog = useMemo(
-    () => (!shownStore || shownStore === catalog.store ? catalog : { ...catalog, store: shownStore }),
-    [catalog, shownStore]
-  );
   if (catalog.loadError && !catalog.store) {
     return (
       <div className="min-h-[100dvh] bg-slate-100 flex items-center justify-center p-4" dir="rtl">
@@ -52,7 +52,7 @@ export default function App() {
     );
   }
   if (!catalog.store || !shownStore) return <AppSkeleton />;
-  return <BprWorkspace catalog={shownCatalog} store={shownStore} division={division} />;
+  return <BprWorkspace catalog={shownStore === catalog.store ? catalog : { ...catalog, store: shownStore }} store={shownStore} division={division} />;
 }
 
 /** A screen whose code is still loading: the shape of a page */
@@ -239,6 +239,7 @@ function BprWorkspace({ catalog, store, division }: { catalog: Catalog; store: C
         division={division}
       />
       <Toaster />
+      <ConfirmHost />
       <p className="sr-only" role="status" aria-live="polite">
         {screenAnnouncement}
       </p>
@@ -517,33 +518,40 @@ function BprWorkspace({ catalog, store, division }: { catalog: Catalog; store: C
           />
         </div>
       )}
-      {currentView === 'STATISTICS_DASHBOARD' && reportsTab === 'MONITOR' && (
-        <BatchMonitorView
-          onRefresh={catalog.reload}
-          params={reportParams}
-          onParams={onReportParams}
-          batches={batches}
-          prints={prints}
-          alertDays={catalog.store?.stageAlertDays ?? DEFAULT_STAGE_ALERT_DAYS}
-          canTrack={can('batch.track')}
-          onOpenBatch={(batchId) => {
-            showInWorkspace({ kind: 'BATCH', id: batchId });
-          }}
-          onSetExpiry={(batchId, expiryDateFa) => catalog.updateBatchTracking(batchId, { expiryDateFa })}
-        />
-      )}
-      {currentView === 'STATISTICS_DASHBOARD' && reportsTab === 'CHANGES' && (
-        <ChangeDashboard
-          params={reportParams}
-          onParams={onReportParams}
-          requests={catalog.store?.changeRequests ?? []}
-          mbrs={mbrs}
-          onOpenRequests={() => setCurrentView('CHANGE_REQUESTS')}
-          overdueDays={qualityAlertDays.changeRequest}
-          onOpenMbr={(mbrId) => {
-            showInWorkspace({ kind: 'MBR', id: mbrId });
-          }}
-        />
+      {currentView === 'STATISTICS_DASHBOARD' && (
+        <AnimatePresence mode="wait" initial={false}>
+          {reportsTab === 'MONITOR' ? (
+            <ViewPanel key="MONITOR" panelKey="MONITOR">
+              <BatchMonitorView
+                onRefresh={catalog.reload}
+                params={reportParams}
+                onParams={onReportParams}
+                batches={batches}
+                prints={prints}
+                alertDays={catalog.store?.stageAlertDays ?? DEFAULT_STAGE_ALERT_DAYS}
+                canTrack={can('batch.track')}
+                onOpenBatch={(batchId) => {
+                  showInWorkspace({ kind: 'BATCH', id: batchId });
+                }}
+                onSetExpiry={(batchId, expiryDateFa) => catalog.updateBatchTracking(batchId, { expiryDateFa })}
+              />
+            </ViewPanel>
+          ) : (
+            <ViewPanel key="CHANGES" panelKey="CHANGES">
+              <ChangeDashboard
+                params={reportParams}
+                onParams={onReportParams}
+                requests={catalog.store?.changeRequests ?? []}
+                mbrs={mbrs}
+                onOpenRequests={() => setCurrentView('CHANGE_REQUESTS')}
+                overdueDays={qualityAlertDays.changeRequest}
+                onOpenMbr={(mbrId) => {
+                  showInWorkspace({ kind: 'MBR', id: mbrId });
+                }}
+              />
+            </ViewPanel>
+          )}
+        </AnimatePresence>
       )}
       {currentView === 'BATCH_LIST' && (
         <BprStatisticsDashboard

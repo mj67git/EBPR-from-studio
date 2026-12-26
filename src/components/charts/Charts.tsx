@@ -1,8 +1,11 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Table2, BarChart3, ChartBar, ChartPie, ListTree } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Table2, BarChart3, ChartBar, ChartPie, ChevronDown, ChevronUp, ListTree } from 'lucide-react';
 import { toPersianDigits } from '../../utils/pagination';
 import { categoryLine, chartSummary } from '../../domain/chartSummary';
+import { ViewPanel } from '../ui/MotionPanel';
+import { EmptyState } from '../ui/EmptyState';
 
 /**
  * Charts of the report pages, drawn in SVG (no chart library). Right to left like the page: the
@@ -123,8 +126,18 @@ export function ChartCard({
   footer,
   className = '',
   empty,
+  emptyHint,
+  emptyIcon,
   actions,
+  headerExtra,
   headingLevel = 'h3',
+  maxRows,
+  expanded: controlledExpanded,
+  onToggleExpanded,
+  selectedRow,
+  sidePanel,
+  mainColClassName = 'lg:col-span-6',
+  sideColClassName = 'lg:col-span-6',
 }: {
   title: string;
   subtitle?: React.ReactNode;
@@ -140,25 +153,125 @@ export function ChartCard({
   children: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
-  /** Nothing to draw: the card is one quiet line, its title and this reason */
+  /** Nothing to draw: shows a unified empty state inside the card */
   empty?: string;
+  /** Short explanation of why no data is present or how to populate it */
+  emptyHint?: React.ReactNode;
+  emptyIcon?: React.ComponentType<{ className?: string }>;
   /** Controls of the chart beside the title (e.g. its range) */
   actions?: React.ReactNode;
+  /** Persistent controls shown below the header in both chart and table views (e.g. tabs, summary line) */
+  headerExtra?: React.ReactNode;
   /** Semantic heading level so standalone cards keep a valid outline under h1 */
   headingLevel?: 'h2' | 'h3';
+  /** Limits visible table rows on screen and adds a show more/less toggle instead of a cramped scroll box */
+  maxRows?: number;
+  /** Optional controlled expansion state shared with the chart view */
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
+  /** Highlights the row currently opened in the drill-down panel */
+  selectedRow?: number | null;
+  /** Optional side-by-side detail panel (desktop: beside chart/table, mobile: below) */
+  sidePanel?: React.ReactNode;
+  mainColClassName?: string;
+  sideColClassName?: string;
 }) {
   const [asTable, setAsTable] = useState(false);
+  const [localExpanded, setLocalExpanded] = useState(false);
   const titleId = useId();
   const Heading = headingLevel;
+  const isExpanded = controlledExpanded ?? localExpanded;
+  const toggleExpanded = onToggleExpanded ?? (() => setLocalExpanded((v) => !v));
+  const hasMoreRows = maxRows !== undefined && table.rows.length > maxRows;
+  const hiddenRowCount = hasMoreRows ? table.rows.length - maxRows! : 0;
+
   if (empty)
     return (
-      <section className={`card self-start px-4 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 break-inside-avoid ${className}`} aria-labelledby={titleId}>
-        <Heading id={titleId} className="text-sm font-bold text-slate-700">
-          {title}
-        </Heading>
-        <p className="text-xs text-slate-600">{empty}</p>
+      <section className={`card p-4 flex flex-col gap-2 break-inside-avoid ${className}`} aria-labelledby={titleId}>
+        <header>
+          <Heading id={titleId} className={headingLevel === 'h2' ? 'text-base font-bold text-slate-900' : 'text-sm font-bold text-slate-900'}>
+            {title}
+          </Heading>
+          {subtitle && <p className="text-xs text-slate-600 mt-0.5">{subtitle}</p>}
+        </header>
+        <EmptyState compact icon={emptyIcon} title={empty} hint={emptyHint} className="flex-1 my-auto" />
       </section>
     );
+
+  const primaryContent = (
+    <>
+      {legend && !asTable && <Legend items={legend} />}
+      <AnimatePresence mode="wait" initial={false}>
+        {asTable ? (
+          <ViewPanel panelKey="table" className="space-y-2">
+            <div className={`overflow-x-auto ${maxRows === undefined ? 'max-h-80' : ''}`}>
+              <table className="table-ui text-xs">
+                <thead className="sticky top-0 z-10">
+                  <tr>
+                    {table.headers.map((h) => (
+                      <th key={h} scope="col" className="text-start">
+                        {h}
+                      </th>
+                    ))}
+                    {table.onRow && <th scope="col" aria-label="فهرست بچ‌ها" />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((row, r) => {
+                    const isSelected = selectedRow === r;
+                    const hiddenOnScreen = hasMoreRows && !isExpanded && r >= maxRows!;
+                    return (
+                      <tr
+                        key={r}
+                        aria-selected={table.onRow ? isSelected : undefined}
+                        className={`${hiddenOnScreen ? 'hidden print:table-row' : ''} ${isSelected ? 'bg-brand-50/70' : ''}`}
+                      >
+                        {row.map((c, i) => (
+                          <td key={i} className={`p-2 ${typeof c === 'number' ? 'font-mono-num' : ''} ${isSelected && i === 0 ? 'font-semibold text-brand-900' : ''}`}>
+                            {typeof c === 'number' ? fmt(c, Number.isInteger(c) ? 0 : 1) : c ?? '—'}
+                          </td>
+                        ))}
+                        {table.onRow && (
+                          <td className="p-1 text-end">
+                            <button
+                              type="button"
+                              onClick={() => table.onRow!(r)}
+                              aria-pressed={isSelected}
+                              className={`btn btn-sm whitespace-nowrap ${isSelected ? 'btn-secondary text-brand-800 border-brand-200' : 'btn-ghost'}`}
+                              aria-label={`فهرست بچ‌های ${row[0] ?? ''}`}
+                            >
+                              <ListTree className="w-3.5 h-3.5" aria-hidden="true" />
+                              بچ‌ها
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {hasMoreRows && (
+              <button
+                type="button"
+                onClick={toggleExpanded}
+                aria-expanded={isExpanded}
+                className="no-print touch-hit inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline cursor-pointer px-1 py-1"
+              >
+                {isExpanded ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+                {isExpanded ? 'نمایش کمتر' : `نمایش بیشتر (${toPersianDigits(hiddenRowCount)} مورد دیگر)`}
+              </button>
+            )}
+          </ViewPanel>
+        ) : (
+          <ViewPanel panelKey="chart" className="space-y-3">
+            {children}
+          </ViewPanel>
+        )}
+      </AnimatePresence>
+    </>
+  );
+
   return (
     <section className={`card p-4 space-y-3 break-inside-avoid ${className}`} aria-labelledby={titleId}>
       <header className="flex items-start justify-between gap-2">
@@ -173,7 +286,7 @@ export function ChartCard({
         <button
           type="button"
           onClick={() => setAsTable((v) => !v)}
-          className="btn btn-sm btn-ghost no-print pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0"
+          className="btn btn-sm btn-ghost no-print pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 whitespace-nowrap"
           aria-pressed={asTable}
           aria-label={asTable ? `نمایش ${title} به صورت نمودار` : `نمایش ${title} به صورت جدول`}
           title={asTable ? 'نمایش نمودار' : 'نمایش جدول'}
@@ -182,43 +295,16 @@ export function ChartCard({
           {asTable ? 'نمودار' : 'جدول'}
         </button>
       </header>
-      {legend && !asTable && <Legend items={legend} />}
-      {asTable ? (
-        <div className="overflow-x-auto max-h-80">
-          <table className="table-ui text-xs">
-            <thead className="sticky top-0 z-10">
-              <tr>
-                {table.headers.map((h) => (
-                  <th key={h} scope="col" className="text-start">
-                    {h}
-                  </th>
-                ))}
-                {table.onRow && <th scope="col" aria-label="فهرست بچ‌ها" />}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((row, r) => (
-                <tr key={r}>
-                  {row.map((c, i) => (
-                    <td key={i} className={`p-2 ${typeof c === 'number' ? 'font-mono-num' : ''}`}>
-                      {typeof c === 'number' ? fmt(c, Number.isInteger(c) ? 0 : 1) : c ?? '—'}
-                    </td>
-                  ))}
-                  {table.onRow && (
-                    <td className="p-1 text-end">
-                      <button type="button" onClick={() => table.onRow!(r)} className="btn btn-sm btn-ghost" aria-label={`فهرست بچ‌های ${row[0] ?? ''}`}>
-                        <ListTree className="w-3.5 h-3.5" aria-hidden="true" />
-                        بچ‌ها
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {headerExtra}
+      {sidePanel ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className={`${mainColClassName} min-w-0 space-y-3`}>{primaryContent}</div>
+          <div className={`${sideColClassName} min-w-0 border-t border-slate-100 pt-4 lg:border-t-0 lg:pt-0 lg:border-s lg:ps-5`}>
+            {sidePanel}
+          </div>
         </div>
       ) : (
-        children
+        primaryContent
       )}
       {footer}
     </section>
@@ -414,8 +500,22 @@ const TooltipRows = ({ tip }: { tip: Tip }) => {
 const isEmpty = (series: Series[]) => series.every((s) => s.values.every((v) => !v));
 
 /** What a chart shows when the period has nothing for it */
-export const NoData = ({ text = 'در این دوره موردی ثبت نشده است.' }: { text?: string }) => (
-  <p className="py-10 text-center text-sm text-slate-600 bg-slate-50 rounded-lg">{text}</p>
+export const NoData = ({
+  text = 'در این دوره موردی ثبت نشده است.',
+  hint,
+  icon = BarChart3,
+}: {
+  text?: string;
+  hint?: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}) => (
+  <EmptyState
+    compact
+    icon={icon}
+    title={text}
+    hint={hint}
+    className="rounded-lg bg-slate-50/70"
+  />
 );
 
 /** Path of a bar whose data end (top) is rounded and whose base is square */
@@ -435,6 +535,7 @@ export function ColumnChart({
   selected,
   summable = true,
   emptyText,
+  emptyHint,
 }: {
   categories: string[];
   series: Series[];
@@ -447,10 +548,11 @@ export function ColumnChart({
   summable?: boolean;
   /** Said instead of empty axes when nothing was recorded */
   emptyText?: string;
+  emptyHint?: React.ReactNode;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const draw = useDrawIn(['column', categories, series.map((s) => s.values)]);
-  if (isEmpty(series)) return <NoData text={emptyText} />;
+  if (isEmpty(series)) return <NoData text={emptyText} hint={emptyHint} />;
   const totals = categories.map((_, i) => series.reduce((s, x) => s + (x.values[i] ?? 0), 0));
   const peak = stacked ? Math.max(0, ...totals) : Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0)));
   // Counts have whole-number ticks; averages (not summable) may have fractions
@@ -538,6 +640,7 @@ export function LineChart({
   weak,
   notes,
   emptyText,
+  emptyHint,
   area = false,
   callout,
 }: {
@@ -550,6 +653,7 @@ export function LineChart({
   /** A line under the values in the tooltip of each category */
   notes?: string[];
   emptyText?: string;
+  emptyHint?: React.ReactNode;
   area?: boolean;
   /** With `area`: words beside the point of one category (e.g. the latest: «۱۲ بچ») */
   callout?: { index: number; text: string };
@@ -558,7 +662,7 @@ export function LineChart({
   const gradientId = useId();
   const draw = useDrawIn(['line', categories, series.map((s) => s.values)]);
   // A rate of zero is a value; only a series with no value at all is empty
-  if (series.every((s) => s.values.every((v) => v === null))) return <NoData text={emptyText} />;
+  if (series.every((s) => s.values.every((v) => v === null))) return <NoData text={emptyText} hint={emptyHint} />;
   const peak = Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0)));
   const { max, step } = niceScale(yMax ?? peak);
   return (
@@ -781,15 +885,17 @@ export function StackedBars({
   parts,
   unit = '',
   emptyText,
+  emptyHint,
 }: {
   items: Array<{ key: string; label: string; values: Array<number | null>; note?: string }>;
   parts: Array<{ label: string; color: string }>;
   unit?: string;
   emptyText?: string;
+  emptyHint?: React.ReactNode;
 }) {
   const totals = items.map((i) => i.values.reduce<number>((n, v) => n + (v ?? 0), 0));
   const peak = Math.max(0, ...totals);
-  if (!peak) return <NoData text={emptyText} />;
+  if (!peak) return <NoData text={emptyText} hint={emptyHint} />;
   return (
     <ul className="space-y-2">
       {items.map((item, r) => {
@@ -836,6 +942,10 @@ export function BarList({
   color = SERIES_COLORS[0],
   onSelect,
   selectLabel = 'فهرست بچ‌ها',
+  selectedKey,
+  maxItems,
+  expanded: controlledExpanded,
+  onToggleExpanded,
 }: {
   items: Array<{ key: string; label: string; value: number | null; note?: string; color?: string }>;
   unit?: string;
@@ -843,47 +953,74 @@ export function BarList({
   onSelect?: (key: string) => void;
   /** What a click on a row opens, for screen readers */
   selectLabel?: string;
+  selectedKey?: string | null;
+  maxItems?: number;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
 }) {
+  const [localExpanded, setLocalExpanded] = useState(false);
   const peak = useMemo(() => Math.max(1, ...items.map((i) => i.value ?? 0)), [items]);
   const draw = useDrawIn(['bars', items.map((i) => [i.key, i.value])]);
-  const row = 'w-full grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-2 py-1 text-xs text-start';
-  const body = (i: (typeof items)[number], n: number) => (
+  const isExpanded = controlledExpanded ?? localExpanded;
+  const toggleExpanded = onToggleExpanded ?? (() => setLocalExpanded((v) => !v));
+  const hasMore = maxItems !== undefined && items.length > maxItems;
+  const hiddenCount = hasMore ? items.length - maxItems! : 0;
+  const row = 'w-full grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-2 px-2 py-1.5 text-xs text-start rounded-md transition-colors';
+  const body = (i: (typeof items)[number], n: number, isSelected: boolean) => (
     <>
-      <span className="truncate text-slate-700">{i.label}</span>
+      <span className={`truncate ${isSelected ? 'font-semibold text-brand-900' : 'text-slate-700'}`}>{i.label}</span>
       <span className="h-3 rounded-l bg-slate-100 overflow-hidden flex justify-start" dir="rtl" aria-hidden="true">
         <span
           className={`h-full rounded-l ${draw ? 'draw-grow' : ''}`}
           style={{ width: `${((i.value ?? 0) / peak) * 100}%`, background: i.color ?? color, '--i': n } as React.CSSProperties}
         />
       </span>
-      <span className="font-mono-num font-bold text-slate-900 min-w-10 text-end">
+      <span className={`font-mono-num font-bold min-w-10 text-end ${isSelected ? 'text-brand-900' : 'text-slate-900'}`}>
         {fmt(i.value, 1)}
         {unit}
       </span>
     </>
   );
   return (
-    <ul className="space-y-1.5">
-      {items.map((i, n) => (
-        <li key={i.key}>
-          {onSelect ? (
-            <button
-              type="button"
-              onClick={() => onSelect(i.key)}
-              className={`${row} cursor-pointer hover:bg-slate-50 rounded`}
-              title={i.note}
-            >
-              {body(i, n)}
-              <span className="sr-only">{i.note ? `، ${i.note}` : ''}؛ {selectLabel}</span>
-            </button>
-          ) : (
-            <div className={row} title={i.note}>
-              {body(i, n)}
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2">
+      <ul className="space-y-1">
+        {items.map((i, n) => {
+          const isSelected = selectedKey === i.key;
+          const hiddenOnScreen = hasMore && !isExpanded && n >= maxItems!;
+          return (
+            <li key={i.key} className={hiddenOnScreen ? 'hidden print:block' : ''}>
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={() => onSelect(i.key)}
+                  aria-pressed={isSelected}
+                  className={`${row} cursor-pointer ${isSelected ? 'bg-brand-50/80 ring-1 ring-inset ring-brand-200/80' : 'hover:bg-slate-50'}`}
+                  title={i.note}
+                >
+                  {body(i, n, isSelected)}
+                  <span className="sr-only">{i.note ? `، ${i.note}` : ''}؛ {selectLabel}</span>
+                </button>
+              ) : (
+                <div className={row} title={i.note}>
+                  {body(i, n, false)}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {hasMore && (
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          aria-expanded={isExpanded}
+          className="no-print touch-hit inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline cursor-pointer px-2 py-1"
+        >
+          {isExpanded ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+          {isExpanded ? 'نمایش کمتر' : `نمایش بیشتر (${toPersianDigits(hiddenCount)} مورد دیگر)`}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -925,6 +1062,7 @@ export function DonutChart({
   centerValue,
   size = 176,
   emptyText,
+  emptyHint,
   summaryTitle,
 }: {
   segments: Segment[];
@@ -935,6 +1073,7 @@ export function DonutChart({
   centerValue?: string | null;
   size?: number;
   emptyText?: string;
+  emptyHint?: React.ReactNode;
   summaryTitle: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -985,7 +1124,7 @@ export function DonutChart({
     const gapX = Math.min(x1, (ring.left - box.left + endX) / 2);
     setLead({ d: `M${x0} ${y0}L${x1} ${y1}L${gapX} ${y1}L${gapX} ${endY}L${endX} ${endY}`, from: [x0, y0], to: [endX, endY], color: part.color });
   }, [hover, segments, anchors]);
-  if (!total) return <NoData text={emptyText} />;
+  if (!total) return <NoData text={emptyText} hint={emptyHint} icon={ChartPie} />;
   const pct = (v: number) => `${fmt((v / total) * 100, 0)}٪`;
   const summary = `${summaryTitle}: ${segments.map((s) => `${s.label} ${fmt(s.value)}`).join('، ')}؛ جمع ${fmt(total)}`;
   const tip = hover !== null ? segments[hover] : null;
@@ -1106,18 +1245,30 @@ export type ChartForm = 'donut' | 'bars';
 
 /** Shows the same parts as a ring or as ranked bars: the ring for the whole, the bars to compare the parts */
 export function ChartToggle({ value, onChange }: { value: ChartForm; onChange: (form: ChartForm) => void }) {
-  const option = (form: ChartForm, label: string, Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>) => (
-    <button
-      type="button"
-      onClick={() => onChange(form)}
-      aria-pressed={value === form}
-      title={label}
-      aria-label={label}
-      className={`touch-hit grid place-items-center w-7 h-7 rounded-md cursor-pointer ${value === form ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:text-slate-900'}`}
-    >
-      <Icon className="w-4 h-4" aria-hidden="true" />
-    </button>
-  );
+  const thumbId = useId();
+  const option = (form: ChartForm, label: string, Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>) => {
+    const active = value === form;
+    return (
+      <button
+        type="button"
+        onClick={() => onChange(form)}
+        aria-pressed={active}
+        title={label}
+        aria-label={label}
+        className={`relative touch-hit grid place-items-center w-7 h-7 rounded-md cursor-pointer transition-colors duration-150 ${active ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+      >
+        {active && (
+          <motion.span
+            layoutId={thumbId}
+            transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+            className="absolute inset-0 rounded-md bg-white shadow-sm ring-1 ring-slate-200"
+            aria-hidden="true"
+          />
+        )}
+        <Icon className="relative w-4 h-4" aria-hidden="true" />
+      </button>
+    );
+  };
   return (
     <div className="no-print inline-flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5" role="group" aria-label="شکل نمودار">
       {option('donut', 'نمودار دونات', ChartPie)}

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
   AlertTriangle,
@@ -7,6 +8,7 @@ import {
   BarChart3,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   ClipboardList,
   Clock,
   FileSpreadsheet,
@@ -14,6 +16,7 @@ import {
   Gauge,
   Layers,
   LayoutDashboard,
+  ListTree,
   MessageSquareWarning,
   Printer,
   RotateCcw,
@@ -88,6 +91,9 @@ import { ErrorNotice } from './ui/ErrorNotice';
 import { StatGroup } from './ui/StatGroup';
 import { EmptyState } from './ui/EmptyState';
 import { CountUp } from './ui/CountUp';
+import { Menu } from './ui/Menu';
+import { CollapsePanel, ViewPanel } from './ui/MotionPanel';
+import { Tabs } from './ui/Tabs';
 import { useVisibleUnits } from '../hooks/useVisibleUnits';
 
 const fa = (n: number | null | undefined, digits = 0) => (n === null || n === undefined ? '—' : toPersianDigits(Number(n.toFixed(digits))));
@@ -139,12 +145,12 @@ function KpiCard({
   return (
     <section className="card min-w-0 p-3 sm:p-4 flex flex-col gap-2" aria-label={label}>
       <div className="flex items-center gap-2">
-        <span className={`grid place-items-center w-7 h-7 rounded-lg shrink-0 ${t.circle}`} aria-hidden="true">
+        <span className={`grid place-items-center w-8 h-8 rounded-full shrink-0 ${t.circle}`} aria-hidden="true">
           <Icon className="w-4 h-4" />
         </span>
         <h3 className="text-xs sm:text-sm font-semibold text-slate-800">{label}</h3>
       </div>
-      <p className="text-2xl sm:text-3xl font-bold font-mono-num leading-none text-brand-900">
+      <p className="text-2xl font-bold font-mono-num leading-none text-brand-900">
         {typeof value === 'string' ? <CountUp name={label} text={value} /> : value}
       </p>
       {note && <p className="text-xs text-slate-600">{note}</p>}
@@ -163,21 +169,21 @@ function KpiCard({
   );
 }
 
-const ROW_COUNT = { blue: 'bg-brand-50 text-brand-800', amber: 'bg-amber-50 text-amber-800', red: 'bg-red-50 text-red-700' } as const;
+const ROW_COUNT = { blue: 'text-brand-800 bg-brand-50', amber: 'text-amber-800 bg-amber-50', red: 'text-red-700 bg-red-50' } as const;
 
-/** One line of «اقدامات مورد نیاز»: what waits, how many, and its list */
+/** One line of «اقدامات مورد نیاز»: hairline-separated row with aligned tabular count */
 function ActionRow({ label, count, tone, href }: { label: string; count: string; tone: keyof typeof ROW_COUNT; href?: Href }) {
   const body = (
     <>
-      <span className="flex-1 min-w-0 text-sm text-slate-800">{label}</span>
-      <span className={`min-w-8 h-6 px-2 rounded-full text-xs font-bold font-mono-num inline-flex items-center justify-center ${ROW_COUNT[tone]}`}>{count}</span>
+      <span className="flex-1 min-w-0 text-sm text-slate-800 truncate">{label}</span>
+      <span className={`min-w-7 h-6 px-2 rounded-md text-xs font-bold font-mono-num inline-flex items-center justify-center shrink-0 ${ROW_COUNT[tone]}`}>{count}</span>
     </>
   );
-  const box = 'flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2';
+  const box = 'flex items-center gap-3 px-2 py-2.5 rounded-lg transition-colors';
   return (
     <li>
       {href ? (
-        <a href={href} className={`${box} hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600`}>
+        <a href={href} className={`${box} hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600`}>
           {body}
         </a>
       ) : (
@@ -187,21 +193,21 @@ function ActionRow({ label, count, tone, href }: { label: string; count: string;
   );
 }
 
-/** A figure of the period in «شاخص‌های کلیدی» */
+/** A figure of the period in «شاخص‌های کلیدی»: clean unboxed metric cell separated by hairlines */
 function IndicatorTile({ icon: Icon, label, value, note, href }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; note?: string; href?: Href }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xl font-bold font-mono-num leading-tight text-brand-900">{value}</span>
-        <Icon className="w-5 h-5 shrink-0 text-brand-600" aria-hidden="true" />
+        <span className="text-xl sm:text-2xl font-bold font-mono-num leading-none text-brand-900">{value}</span>
+        <Icon className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
       </div>
-      <div className="ui-caption font-semibold text-slate-700">{label}</div>
-      {note && <div className="text-xs text-slate-600">{note}</div>}
+      <div className="mt-1.5 text-xs font-semibold text-slate-700">{label}</div>
+      {note && <div className="mt-0.5 text-xs text-slate-600 leading-5">{note}</div>}
     </>
   );
-  const box = 'block h-full rounded-lg border border-slate-200 bg-slate-50/60 p-3';
+  const box = 'block h-full py-3 px-2.5 rounded-lg transition-colors';
   return href ? (
-    <a href={href} className={`${box} card-lift hover:border-slate-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-600`}>
+    <a href={href} className={`${box} hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600`}>
       {body}
     </a>
   ) : (
@@ -212,147 +218,150 @@ function IndicatorTile({ icon: Icon, label, value, note, href }: { icon: React.C
 /** A labelled figure inside a card */
 const Figure = ({ label, value, tone, note }: { label: string; value: React.ReactNode; tone?: 'warning' | 'danger'; note?: string }) => (
   <div className="min-w-0">
-    <div className="ui-caption text-slate-600">{label}</div>
-    <div className={`text-xl font-bold font-mono-num leading-tight ${tone === 'warning' ? 'text-amber-800' : tone === 'danger' ? 'text-red-800' : 'text-slate-900'}`}>{value}</div>
-    {note && <div className="text-xs text-slate-600">{note}</div>}
+    <div className="text-xs text-slate-600">{label}</div>
+    <div className={`mt-0.5 text-xl font-bold font-mono-num leading-tight ${tone === 'warning' ? 'text-amber-800' : tone === 'danger' ? 'text-red-800' : 'text-slate-900'}`}>{value}</div>
+    {note && <div className="mt-0.5 text-xs text-slate-600">{note}</div>}
   </div>
 );
 
-/** Batches behind a clicked mark (a month, a product) */
-function DrillList({ title, batches, onOpen, onClose }: { title: string; batches: BprProduct[]; onOpen?: (id: string) => void; onClose: () => void }) {
+/** Batches behind a clicked mark (a month, a product): shows 5 rows first with expand toggle instead of a cramped scroll box */
+function DrillList({
+  title,
+  batches,
+  onOpen,
+  onClose,
+  hideProduct = false,
+  compactHeader = false,
+  maxRows = 5,
+}: {
+  title: string;
+  batches: BprProduct[];
+  onOpen?: (id: string) => void;
+  onClose: () => void;
+  /** Omits the redundant product column when the panel header already names the product */
+  hideProduct?: boolean;
+  /** Removes the nested outer border when embedded inside a master-detail card panel */
+  compactHeader?: boolean;
+  maxRows?: number;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    setShowAll(false);
+  }, [title]);
+  const hasMore = batches.length > maxRows;
+  const hiddenCount = hasMore ? batches.length - maxRows : 0;
+
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50/60">
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-bold text-slate-700">
-        <span>
-          {title} — {toPersianDigits(batches.length)} بچ
-        </span>
+    <div className={compactHeader ? 'space-y-2.5' : 'rounded-lg border border-slate-200 bg-slate-50/40'}>
+      <div className={`flex items-center justify-between gap-2 ${compactHeader ? 'pb-2 border-b border-slate-100' : 'px-3 py-2 border-b border-slate-100'}`}>
+        <div className="min-w-0">
+          <h4 className="text-sm font-bold text-slate-900 truncate">{title}</h4>
+          <p className="text-xs text-slate-600 font-mono-num">{toPersianDigits(batches.length)} بچ صادرشده</p>
+        </div>
         <button
           type="button"
           onClick={onClose}
-          className="grid place-items-center w-8 h-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
+          className="no-print grid place-items-center w-8 h-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer shrink-0"
           aria-label="بستن فهرست"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="max-h-56 overflow-y-auto">
-        <table className="table-ui text-xs">
-          <thead className="sticky top-0 z-10">
-            <tr>
-              <th scope="col" className="text-start">شماره بچ</th>
-              <th scope="col" className="text-start">محصول</th>
-              <th scope="col" className="text-start">خط تولید</th>
-              <th scope="col" className="text-start">تاریخ صدور</th>
-              {onOpen && (
-                <th scope="col" className="text-end">
-                  <span className="sr-only">عملیات</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="bg-white">
-            {batches.map((b) => (
-              <tr key={b.id}>
-                <td className="font-mono-num" dir="ltr">
-                  {b.batchNo}
-                </td>
-                <td>{b.nameFa}</td>
-                <td className="text-slate-600">{lineName(b.unitId)}</td>
-                <td className="font-mono-num text-slate-600">{b.issueDateFa}</td>
-                {onOpen && (
-                  <td className="text-end">
-                    <button type="button" onClick={() => onOpen(b.id)} className="btn btn-sm btn-ghost">
-                      باز کردن
-                    </button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-/** Accessible mobile export menu with outside-click and Escape key dismissal */
-function ExportMenu({ busy, onExcel, onPrint }: { busy: boolean; onExcel: () => void; onPrint: () => void }) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const onOutside = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onOutside);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onOutside);
-    };
-  }, [open]);
-  return (
-    <div ref={wrapRef} className="relative sm:hidden no-print">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        disabled={busy}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className="btn btn-secondary min-h-11"
-      >
-        <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-        خروجی
-        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={busy}
-            onClick={() => {
-              setOpen(false);
-              onExcel();
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 min-h-11 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-            خروجی اکسل
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={busy}
-            onClick={() => {
-              setOpen(false);
-              onPrint();
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 min-h-11 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
-          >
-            <Printer className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
-            چاپ / PDF
-          </button>
+      {batches.length === 0 ? (
+        <EmptyState compact icon={FileText} title="بچ‌رکوردی یافت نشد" hint="برای این انتخاب بچی در این بازه ثبت نشده است." />
+      ) : (
+        <div className="space-y-2">
+          <div className="overflow-x-auto">
+            <table className="table-ui text-xs">
+              <thead>
+                <tr>
+                  <th scope="col" className="text-start whitespace-nowrap">شماره بچ</th>
+                  {!hideProduct && <th scope="col" className="text-start">محصول</th>}
+                  <th scope="col" className="text-start whitespace-nowrap">خط تولید</th>
+                  <th scope="col" className="text-start whitespace-nowrap">تاریخ صدور</th>
+                  {onOpen && (
+                    <th scope="col" className="text-end no-print">
+                      <span className="sr-only">عملیات</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="bg-white">
+                {batches.map((b, idx) => {
+                  const hiddenOnScreen = hasMore && !showAll && idx >= maxRows;
+                  return (
+                    <tr key={b.id} className={hiddenOnScreen ? 'hidden print:table-row' : ''}>
+                      <td className="font-mono-num font-medium whitespace-nowrap" dir="ltr">
+                        {b.batchNo}
+                      </td>
+                      {!hideProduct && <td className="max-w-44 truncate" title={b.nameFa}>{b.nameFa}</td>}
+                      <td className="text-slate-600 whitespace-nowrap">{lineName(b.unitId)}</td>
+                      <td className="font-mono-num text-slate-600 whitespace-nowrap">{b.issueDateFa}</td>
+                      {onOpen && (
+                        <td className="text-end no-print whitespace-nowrap">
+                          <button type="button" onClick={() => onOpen(b.id)} className="btn btn-sm btn-ghost whitespace-nowrap">
+                            باز کردن
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+              className={`no-print touch-hit inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline cursor-pointer ${compactHeader ? 'px-1 py-1' : 'px-3 pb-2'}`}
+            >
+              {showAll ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+              {showAll ? 'نمایش کمتر' : `نمایش بیشتر (${toPersianDigits(hiddenCount)} بچ دیگر)`}
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
+/** Accessible mobile export menu backed by shared ui/Menu */
+function ExportMenu({ busy, onExcel, onPrint }: { busy: boolean; onExcel: () => void; onPrint: () => void }) {
+  return (
+    <Menu
+      wrapperClassName="sm:hidden no-print"
+      align="left"
+      width="w-48"
+      triggerClassName="btn btn-secondary min-h-11"
+      trigger={
+        <>
+          <FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+          خروجی
+          <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+        </>
+      }
+      groups={[
+        {
+          entries: [
+            { label: 'خروجی اکسل', icon: FileSpreadsheet, onSelect: onExcel, disabled: busy },
+            { label: 'چاپ / PDF', icon: Printer, onSelect: onPrint, disabled: busy },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
 type Drill =
-  | { chart: 'issued' | 'top'; title: string; batches: BprProduct[] }
+  | { chart: 'issued' | 'top'; title: string; batches: BprProduct[]; productId?: string }
   | { chart: 'requests'; groupId: string }
   | null;
 
 const MoreLink = ({ href, children }: { href: Href; children: React.ReactNode }) =>
   href ? (
-    <a href={href} className="no-print touch-hit inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline">
+    <a href={href} className="no-print mt-auto pt-1 self-start touch-hit inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline">
       {children}
       <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
     </a>
@@ -403,10 +412,10 @@ function Section({
   const bodyId = useId();
   return (
     <section className="space-y-3" aria-label={title}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-slate-200/80 pb-2">
         <h2 className="text-base font-bold text-slate-900">
           {collapsible ? (
-            <button type="button" className="inline-flex items-center gap-1.5 min-h-11 cursor-pointer" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+            <button type="button" className="inline-flex items-center gap-1.5 min-h-10 cursor-pointer" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
               {title}
               <span className="no-print inline-flex items-center gap-0.5 text-xs font-semibold text-brand-700">
                 {open ? 'بستن' : 'نمایش'}
@@ -422,9 +431,15 @@ function Section({
         )}
         {scope && <span className="text-xs text-slate-600">{scope}</span>}
       </div>
-      <div id={bodyId} className={`space-y-3 ${collapsible && !open ? 'hidden print:block' : ''}`}>
-        {children}
-      </div>
+      {collapsible ? (
+        <CollapsePanel open={open} id={bodyId} printVisible className="space-y-4 pt-1">
+          {children}
+        </CollapsePanel>
+      ) : (
+        <div id={bodyId} className="space-y-3">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -479,6 +494,9 @@ export function DashboardView({
   const product = params.product ?? 'ALL';
   const [drill, setDrill] = useState<Drill>(null);
   const [linesAs, setLinesAs] = useState<ChartForm>('bars');
+  const [qualityTab, setQualityTab] = useState<'monthly' | 'yield'>('monthly');
+  const [showAllProducts, setShowAllProducts] = useState(false);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
   /** Phones: the filters are folded into one line until opened */
   const [filtersOpen, setFiltersOpen] = useState(false);
   /** A filter change closes the list of batches under a chart */
@@ -564,6 +582,12 @@ export function DashboardView({
   const yieldName = yieldCandidates.find(([id]) => id === yieldId)?.[1].name ?? '';
   const trend = yieldId ? yieldTrend(scoped, yieldId) : { points: [], min: null, max: null };
   const trendPoints = trend.points.filter((p) => p.day >= range.from && p.day <= range.to);
+  const hasQualityReturns = quality.returned.some((n) => n > 0);
+  const totalReturned = quality.returned.reduce((a, b) => a + b, 0);
+  const totalDeviations = quality.deviations.reduce((a, b) => a + b, 0);
+  const totalYieldOuts = quality.yieldOuts.reduce((a, b) => a + b, 0);
+  const avgProductYield = trendPoints.length ? trendPoints.reduce((a, p) => a + p.yieldPercent, 0) / trendPoints.length : null;
+  const outOfRangeCount = trendPoints.filter((p) => p.outOfRange).length;
   const retention = retentionFigures(scoped, months, today);
   const complaint = complaintFigures(complaints, months, range, today, qualityAlertDays.complaint);
   const complaintsBefore = complaintFigures(complaints, [], prev, today, qualityAlertDays.complaint).total;
@@ -650,9 +674,19 @@ export function DashboardView({
     setDrill({ chart: 'issued', title: `صدور دوره، ${part.label}`, batches });
   };
   const requestGroup = drill?.chart === 'requests' ? CHANGE_STATUS_GROUPS.find((g) => g.id === drill.groupId) : undefined;
-  const drillProduct = (id: string) => setDrill({ chart: 'top', title: top.find((t) => t.productId === id)?.name ?? '', batches: inPeriod.filter((b) => b.productId === id) });
-  const drillFor = (chart: 'issued' | 'top') =>
-    drill?.chart === chart ? <DrillList title={drill.title} batches={drill.batches} onOpen={mayOpen('LINE_WORKSPACE') ? onOpenBatch : undefined} onClose={() => setDrill(null)} /> : null;
+  const drillProduct = (id: string) =>
+    setDrill({ chart: 'top', productId: id, title: top.find((t) => t.productId === id)?.name ?? '', batches: inPeriod.filter((b) => b.productId === id) });
+  const selectedTopProductId = drill?.chart === 'top' ? (drill.productId ?? top.find((t) => t.name === drill.title)?.productId ?? null) : null;
+  const selectedTopIndex = selectedTopProductId ? top.findIndex((t) => t.productId === selectedTopProductId) : -1;
+  const drillFor = (chart: 'issued' | 'top') => (
+    <AnimatePresence initial={false}>
+      {drill?.chart === chart && (
+        <ViewPanel panelKey={`${chart}-${drill.title}`}>
+          <DrillList title={drill.title} batches={drill.batches} onOpen={mayOpen('LINE_WORKSPACE') ? onOpenBatch : undefined} onClose={() => setDrill(null)} />
+        </ViewPanel>
+      )}
+    </AnimatePresence>
+  );
 
   /** The table behind each chart of the management report: its table view, and its sheet in the Excel file */
   const T = {
@@ -748,7 +782,7 @@ export function DashboardView({
   };
 
   return (
-    <div className="page dashboard management-report space-y-3 sm:space-y-5 print:space-y-8">
+    <div className="page dashboard management-report space-y-4 sm:space-y-5 print:space-y-8">
       {/* On paper: when, by whom and for what the report was taken */}
       <div className="hidden print:flex flex-wrap justify-between gap-2 text-xs text-slate-700 border-b border-slate-300 pb-2">
         <span>TEMAD BPR، گزارش مدیریتی بچ‌رکوردها</span>
@@ -923,15 +957,16 @@ export function DashboardView({
         />
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-4 items-stretch">
+      {/* Primary row: ~1/3 prioritized actions + ~2/3 primary trend chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* What is late (each item leads to its list), then the busiest parts of the user's inbox */}
-        <section aria-labelledby="attention-title" className="card p-4 sm:p-5 flex flex-col gap-3">
+        <section aria-labelledby="attention-title" className="lg:col-span-4 card p-4 sm:p-5 flex flex-col gap-3">
           <h2 id="attention-title" tabIndex={-1} className="scroll-mt-20 flex items-center gap-2 text-base font-bold text-slate-900 outline-none">
-            <Zap className={`w-5 h-5 ${attention.length ? 'text-amber-600' : 'text-slate-600'}`} aria-hidden="true" />
+            <Zap className={`w-5 h-5 ${attention.length ? 'text-amber-600' : 'text-slate-500'}`} aria-hidden="true" />
             اقدامات مورد نیاز
           </h2>
           {attention.length ? (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-slate-100 -mx-2">
               {attention.map((a) => (
                 <ActionRow
                   key={a.key}
@@ -943,20 +978,15 @@ export function DashboardView({
               ))}
             </ul>
           ) : printsReady ? (
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
-              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-              موردی برای پیگیری نیست
-            </p>
+            <EmptyState compact icon={CheckCircle2} title="موردی برای پیگیری نیست" hint="همهٔ مراحل چاپ، تولید و بررسی در وضعیت عادی قرار دارند." />
           ) : null}
           {!printsReady && (
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700" role="status">
-              وضعیت پیگیری بچ‌های منتظر چاپ و در تولید هنوز مشخص نیست.
-            </p>
+            <EmptyState compact icon={Clock} title="در حال دریافت وضعیت پیگیری" hint="وضعیت بچ‌های منتظر چاپ و در تولید پس از دریافت اطلاعات چاپ نمایش داده می‌شود." />
           )}
           {inboxReady && inboxTop.length > 0 && (
-            <div className="space-y-1.5 border-t border-slate-100 pt-3">
+            <div className="space-y-1 border-t border-slate-100 pt-3">
               <h3 className="text-xs font-semibold text-slate-600">بیشترین کارهای کارتابل شما</h3>
-              <ul className="space-y-1.5">
+              <ul className="divide-y divide-slate-100 -mx-2">
                 {inboxTop.map((sec) => (
                   <ActionRow
                     key={sec.id}
@@ -979,7 +1009,7 @@ export function DashboardView({
 
         <ChartCard
           headingLevel="h2"
-          className="min-w-0"
+          className="lg:col-span-8 min-w-0 h-full flex flex-col"
           title="روند صدور ماهانه"
           subtitle={`${trendFrom === 0 ? range.label : `${fa(trendMonths)} ماه آخر ${range.label}`}، جمع: ${fa(trendValues.reduce((n, v) => n + v, 0))} بچ (قدیمی‌ترین تا جدیدترین از راست به چپ)`}
           table={{ headers: ['ماه', 'بچ صادرشده'], rows: trendLabels.map((m, i) => [m, trendValues[i]]) }}
@@ -1006,6 +1036,7 @@ export function DashboardView({
             categories={trendLabels}
             height={250}
             emptyText="در این ماه‌ها بچی صادر نشده است."
+            emptyHint="با صدور بچ‌رکورد جدید یا تغییر فیلتر دوره و خط تولید، روند اینجا رسم می‌شود."
             series={[{ key: 'issued', label: 'بچ صادرشده', color: SERIES_COLORS[0], values: trendValues }]}
             callout={trendValues.length ? { index: trendValues.length - 1, text: `${fa(trendValues[trendValues.length - 1])} بچ` } : undefined}
           />
@@ -1021,17 +1052,19 @@ export function DashboardView({
           rows: steps.map((s) => [s.titleFa, stageKnown(s.id) ? s.now : null, s.inPeriod, stageKnown(s.id) && s.alert ? `${fa(s.alert)} ${s.alertFa}` : '—']),
         }}
       >
-        <ol className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
+        <ol className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-y-4 gap-x-0 xl:gap-y-0 border-t border-slate-100 pt-3 xl:divide-x xl:divide-x-reverse xl:divide-slate-100">
           {steps.map((s, i) => {
             const href = stepHref(s);
             const content = (
               <>
-                <span className="absolute inset-x-0 top-0 h-1 rounded-t-lg" style={{ background: lifecycleColors[i] }} aria-hidden="true" />
                 <span className="flex items-center justify-between gap-1.5 text-sm font-semibold text-slate-800">
-                  {s.titleFa}
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: lifecycleColors[i] }} aria-hidden="true" />
+                    <span className="truncate">{s.titleFa}</span>
+                  </span>
                   {href && <ArrowLeft className="w-3.5 h-3.5 text-brand-600 shrink-0 no-print" aria-hidden="true" />}
                 </span>
-                <span className="block mt-2 text-2xl font-bold font-mono-num text-slate-900 leading-none">{stageKnown(s.id) ? fa(s.now) : '—'}</span>
+                <span className="block mt-2.5 text-2xl font-bold font-mono-num text-slate-900 leading-none">{stageKnown(s.id) ? fa(s.now) : '—'}</span>
                 <span className="block mt-1 text-xs text-slate-600 leading-5">{s.nowFa}</span>
                 <span className="block mt-2 text-xs text-slate-600">
                   {s.inPeriodFa ? (
@@ -1039,22 +1072,22 @@ export function DashboardView({
                       {s.inPeriodFa}: <span className="font-mono-num font-bold text-slate-900">{fa(s.inPeriod)}</span>
                     </>
                   ) : (
-                    'خروج در مرحلهٔ برگشت ثبت می‌شود'
+                    'خروج در مرحلهٔ برگشت'
                   )}
                 </span>
                 {stageKnown(s.id) && s.alert > 0 && (
-                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     {fa(s.alert)} {s.alertFa}
                   </span>
                 )}
               </>
             );
-            const box = 'relative block h-full rounded-lg border border-slate-200 bg-slate-50/50 p-3 pt-4';
+            const box = 'block h-full px-3 py-2 rounded-lg transition-colors';
             return (
               <li key={s.id}>
                 {href ? (
-                  <a href={href} className={`${box} hover:border-slate-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-600`}>
+                  <a href={href} className={`${box} hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600`}>
                     {content}
                   </a>
                 ) : (
@@ -1066,35 +1099,47 @@ export function DashboardView({
         </ol>
       </ChartCard>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-        {/* The outcome of the period: quality of the records returned and how long they took, and the open registers */}
-        <section aria-labelledby="indicators-title" className="card p-4 flex flex-col gap-3 h-full">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* The outcome of the period: clean hairline-divided metrics instead of nested bordered cards */}
+        <section aria-labelledby="indicators-title" className="lg:col-span-6 card p-4 sm:p-5 flex flex-col gap-3 h-full">
           <div>
             <h2 id="indicators-title" className="flex items-center gap-2 text-base font-bold text-slate-900">
               <BarChart3 className="w-5 h-5 text-brand-600" aria-hidden="true" />
               شاخص‌های کلیدی
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 mt-0.5">
               {range.label}، {scopeLine}، مقایسه با {prev.label}
               {prev.partial ? ' (همین تعداد روز)' : ''}
             </p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <IndicatorTile icon={AlertTriangle} label="نرخ انحراف (از برگشتی‌ها)" value={pct(kpi.deviationRate)} note={before(kpiPrevAll.deviationRate, pct, kpi.deviationRate, 1, '٪')} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 border-t border-slate-100 divide-y sm:divide-y-0 divide-slate-100">
+            <div className="sm:border-b sm:border-e border-slate-100">
+              <IndicatorTile icon={AlertTriangle} label="نرخ انحراف (از برگشتی‌ها)" value={pct(kpi.deviationRate)} note={before(kpiPrevAll.deviationRate, pct, kpi.deviationRate, 1, '٪')} />
+            </div>
             {/* With no yield recorded the figure stays quiet and says why */}
-            <IndicatorTile
-              icon={Gauge}
-              label="میانگین راندمان"
-              value={kpi.avgYield === null ? '—' : pct(kpi.avgYield)}
-              note={kpi.avgYield === null ? 'راندمانی در این دوره ثبت نشده' : before(kpiPrevAll.avgYield, pct, kpi.avgYield, 1, '٪')}
-            />
-            <IndicatorTile icon={Undo2} label="بچ‌رکورد برگشتی" value={fa(kpi.returned)} note={before(kpiPrevAll.returned, (n) => fa(n), kpi.returned, 0)} />
-            <IndicatorTile icon={Timer} label="میانگین روز تا برگشت" value={fa(kpi.avgDaysToReturn, 1)} note={before(kpiPrevAll.avgDaysToReturn, (n) => fa(n, 1), kpi.avgDaysToReturn, 1)} />
-            <IndicatorTile icon={MessageSquareWarning} label="شکایت باز" value={fa(complaint.openNow)} note="وضعیت فعلی شکایات" href={listHref('COMPLAINTS')} />
-            <IndicatorTile icon={ClipboardList} label="درخواست تغییر باز" value={fa(change.openNow)} note="وضعیت فعلی درخواست‌ها" href={listHref('CHANGE_REQUESTS')} />
+            <div className="sm:border-b sm:border-e border-slate-100">
+              <IndicatorTile
+                icon={Gauge}
+                label="میانگین راندمان"
+                value={kpi.avgYield === null ? '—' : pct(kpi.avgYield)}
+                note={kpi.avgYield === null ? 'راندمانی در این دوره ثبت نشده' : before(kpiPrevAll.avgYield, pct, kpi.avgYield, 1, '٪')}
+              />
+            </div>
+            <div className="sm:border-b border-slate-100">
+              <IndicatorTile icon={Undo2} label="بچ‌رکورد برگشتی" value={fa(kpi.returned)} note={before(kpiPrevAll.returned, (n) => fa(n), kpi.returned, 0)} />
+            </div>
+            <div className="sm:border-e border-slate-100">
+              <IndicatorTile icon={Timer} label="میانگین روز تا برگشت" value={fa(kpi.avgDaysToReturn, 1)} note={before(kpiPrevAll.avgDaysToReturn, (n) => fa(n, 1), kpi.avgDaysToReturn, 1)} />
+            </div>
+            <div className="sm:border-e border-slate-100">
+              <IndicatorTile icon={MessageSquareWarning} label="شکایت باز" value={fa(complaint.openNow)} note="وضعیت فعلی شکایات" href={listHref('COMPLAINTS')} />
+            </div>
+            <div>
+              <IndicatorTile icon={ClipboardList} label="درخواست تغییر باز" value={fa(change.openNow)} note="وضعیت فعلی درخواست‌ها" href={listHref('CHANGE_REQUESTS')} />
+            </div>
           </div>
           {(kpi.returnedUndated > 0 || kpi.deviationsInProduction > 0) && (
-            <p className="flex items-start gap-1 text-xs font-semibold text-amber-800 mt-auto">
+            <p className="flex items-start gap-1 text-xs font-semibold text-amber-800 mt-auto pt-1 border-t border-slate-100">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 {[
@@ -1108,29 +1153,31 @@ export function DashboardView({
           )}
         </section>
 
-        {/* The latest batches issued, with where each is today */}
-        <section aria-labelledby="recent-title" className="card p-4 flex flex-col gap-3 h-full min-w-0">
+        {/* The latest batches issued: sleek compact two-line scannable rows */}
+        <section aria-labelledby="recent-title" className="lg:col-span-6 card p-4 sm:p-5 flex flex-col gap-3 h-full min-w-0">
           <h2 id="recent-title" className="flex items-center gap-2 text-base font-bold text-slate-900">
             <FileText className="w-5 h-5 text-brand-600" aria-hidden="true" />
             بچ‌های اخیر
           </h2>
           {recent.length ? (
-            <><ul className="divide-y divide-slate-100 print:hidden" aria-label="فهرست بچ‌های اخیر">
+            <><ul className="divide-y divide-slate-100 border-t border-slate-100 print:hidden" aria-label="فهرست بچ‌های اخیر">
               {recent.map(({ batch: b, stage: st, overdue }) => (
-                <li key={b.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <button type="button" className="touch-hit font-mono-num font-semibold text-sm text-brand-700 hover:underline cursor-pointer" dir="ltr" onClick={() => onOpenBatch(b.id)}>
-                      {b.batchNo}
-                    </button>
-                    <span className={`chip max-w-full h-auto min-h-6 py-0.5 px-2 text-xs leading-5 text-center ${overdue || st === 'DESTRUCTION_DUE' || st === 'NO_EXPIRY' ? 'chip-warning' : st === 'RETAINED' || st === 'DESTROYED' ? 'chip-neutral' : 'chip-info'}`}>
-                      {MONITOR_STAGE_FA[st]}
-                    </span>
+                <li key={b.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button type="button" className="touch-hit font-mono-num font-semibold text-sm text-brand-700 hover:underline cursor-pointer shrink-0" dir="ltr" onClick={() => onOpenBatch(b.id)}>
+                        {b.batchNo}
+                      </button>
+                      <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+                      <span className="text-sm text-slate-800 truncate" title={b.nameFa}>{b.nameFa}</span>
+                    </div>
+                    <p className="text-xs text-slate-600 truncate">
+                      {lineName(b.unitId)} <span className="mx-1 text-slate-300" aria-hidden="true">·</span> <span className="font-mono-num">{b.issueDateFa}</span>
+                    </p>
                   </div>
-                  <p className="min-w-0 text-sm text-slate-800 truncate" title={b.nameFa}>{b.nameFa}</p>
-                  <p className="flex flex-wrap justify-between gap-x-3 text-xs text-slate-600">
-                    <span>{lineName(b.unitId)}</span>
-                    <span className="font-mono-num">{b.issueDateFa}</span>
-                  </p>
+                  <span className={`chip shrink-0 h-auto min-h-6 py-0.5 px-2 text-xs leading-5 ${overdue || st === 'DESTRUCTION_DUE' || st === 'NO_EXPIRY' ? 'chip-warning' : st === 'RETAINED' || st === 'DESTROYED' ? 'chip-neutral' : 'chip-info'}`}>
+                    {MONITOR_STAGE_FA[st]}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -1149,12 +1196,12 @@ export function DashboardView({
               </table>
             </div></>
           ) : (
-            <p className="text-sm text-slate-600">بچی صادر نشده است.</p>
+            <EmptyState compact icon={FileText} title="بچی صادر نشده است" hint="با صدور بچ‌رکورد جدید یا تغییر فیلتر خط و محصول، آخرین بچ‌ها اینجا نمایش داده می‌شوند." className="my-auto" />
           )}
           {mayOpen('BATCH_LIST') && (
-            <a href={routeHash({ view: 'BATCH_LIST' })} className="touch-hit no-print mt-auto self-start inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
+            <a href={routeHash({ view: 'BATCH_LIST' })} className="touch-hit no-print mt-auto pt-1 self-start inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline">
               مشاهدهٔ بچ‌ها
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           )}
         </section>
@@ -1170,47 +1217,200 @@ export function DashboardView({
         }
         collapsible
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <ChartCard
-            className="lg:col-span-7"
-            title="صدور ماهانه"
-            empty={inPeriod.length ? undefined : 'در این دوره بچی صادر نشده است.'}
-            subtitle="تعداد بچ‌های صادرشده در هر ماه"
-            hint="ستون ماه یا نام خط تولید را انتخاب کنید تا بچ‌های آن را ببینید"
-            table={T.issued}
-            footer={drillFor('issued')}
-          >
-            <ColumnChart
-              categories={labels}
-              emptyText="در این دوره بچی صادر نشده است."
-              series={[{ key: 'issued', label: 'بچ صادرشده', color: SERIES_COLORS[0], values: issuedTotal }]}
-              selected={drill?.chart === 'issued' ? months.findIndex((m) => drill.title.startsWith(m.label)) : null}
-              onSelect={drillMonth}
-            />
+        <ChartCard
+          title="صدور ماهانه"
+          empty={inPeriod.length ? undefined : 'در این دوره بچی صادر نشده است.'}
+          emptyHint="با تغییر بازهٔ زمانی یا فیلتر خط و محصول، آمار دوره‌های دیگر نمایش داده می‌شود."
+          emptyIcon={FileText}
+          subtitle="تعداد بچ‌های صادرشده در هر ماه"
+          hint="ستون ماه یا نام خط تولید را انتخاب کنید تا بچ‌های آن را ببینید"
+          table={T.issued}
+          footer={drillFor('issued')}
+        >
+          <div className={lineTotals.length > 1 ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start' : ''}>
+            <div className={lineTotals.length > 1 ? 'lg:col-span-7 min-w-0' : ''}>
+              <ColumnChart
+                categories={labels}
+                emptyText="در این دوره بچی صادر نشده است."
+                emptyHint="با تغییر بازهٔ زمانی یا فیلتر خط و محصول، آمار دوره‌های دیگر نمایش داده می‌شود."
+                series={[{ key: 'issued', label: 'بچ صادرشده', color: SERIES_COLORS[0], values: issuedTotal }]}
+                selected={drill?.chart === 'issued' ? months.findIndex((m) => drill.title.startsWith(m.label)) : null}
+                onSelect={drillMonth}
+              />
+            </div>
             {lineTotals.length > 1 && (
-              <div className="space-y-2 border-t border-slate-100 pt-3">
+              <div className="lg:col-span-5 min-w-0 space-y-2.5 border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0 lg:border-s lg:ps-5">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xs font-bold text-slate-700">به تفکیک خط تولید (جمع دوره)</h4>
                   <ChartToggle value={linesAs} onChange={setLinesAs} />
                 </div>
-                {linesAs === 'bars' ? (
-                  <BarList items={lineTotals} onSelect={drillLine} />
-                ) : (
-                  <DonutChart
-                    summaryTitle="صدور دوره به تفکیک خط تولید"
-                    centerLabel="بچ صادرشده"
-                    // Largest first in the validated colour order; small lines together as «سایر»
-                    onSelect={drillLine}
-                    segments={lineParts.map((p, i) => ({ ...p, color: p.key === 'OTHER' ? MUTED : SERIES_COLORS[i] }))}
-                  />
-                )}
+                <AnimatePresence mode="wait" initial={false}>
+                  {linesAs === 'bars' ? (
+                    <ViewPanel panelKey="lines-bars">
+                      <BarList items={lineTotals} onSelect={drillLine} />
+                    </ViewPanel>
+                  ) : (
+                    <ViewPanel panelKey="lines-donut">
+                      <DonutChart
+                        summaryTitle="صدور دوره به تفکیک خط تولید"
+                        centerLabel="بچ صادرشده"
+                        // Largest first in the validated colour order; small lines together as «سایر»
+                        onSelect={drillLine}
+                        segments={lineParts.map((p, i) => ({ ...p, color: p.key === 'OTHER' ? MUTED : SERIES_COLORS[i] }))}
+                      />
+                    </ViewPanel>
+                  )}
+                </AnimatePresence>
               </div>
             )}
-          </ChartCard>
+          </div>
+        </ChartCard>
+
+        {/* Screen: unified tabbed card combining monthly deviation/yield and final yield trend */}
+        <ChartCard
+          className="print:hidden"
+          title="کیفیت و راندمان"
+          empty={hasQualityReturns || yieldCandidates.length > 0 ? undefined : 'در این دوره بچ‌رکوردی برگشت نشده و راندمانی ثبت نشده است.'}
+          emptyHint="انحراف و راندمان نهایی پس از ثبت برگشت بچ‌رکوردها محاسبه و اینجا نمایش داده می‌شوند."
+          emptyIcon={Gauge}
+          subtitle={
+            qualityTab === 'monthly'
+              ? 'بچ‌رکوردهای برگشتی هر ماه (خاکستری) و تعداد انحراف یا راندمان خارج از محدوده؛ نرخ دوره در «شاخص‌های کلیدی» است'
+              : trend.min !== null && trend.max !== null
+                ? `نوار سبز: محدودهٔ مجاز MBR (${fa(trend.min)}٪ تا ${fa(trend.max)}٪)؛ نقطهٔ قرمز: بچ خارج از محدوده`
+                : 'برای این محصول محدودهٔ راندمان در MBR تعریف نشده است'
+          }
+          legend={
+            qualityTab === 'monthly'
+              ? hasQualityReturns
+                ? [
+                    { label: 'برگشتی', color: MUTED },
+                    { label: 'انحراف', color: SERIES_COLORS[1] },
+                    { label: 'راندمان خارج از محدوده', color: SERIES_COLORS[6] },
+                  ]
+                : undefined
+              : trendPoints.length
+                ? [
+                    { label: 'داخل محدوده', color: SERIES_COLORS[0] },
+                    { label: 'خارج از محدوده', color: CRITICAL },
+                  ]
+                : undefined
+          }
+          table={qualityTab === 'monthly' ? T.quality : T.yield}
+          headerExtra={
+            <div className="space-y-2.5 border-b border-slate-100 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Tabs
+                  label="نمای کیفیت و راندمان"
+                  value={qualityTab}
+                  onChange={setQualityTab}
+                  items={[
+                    { id: 'monthly', label: 'انحراف و راندمان ماهانه' },
+                    { id: 'yield', label: 'روند راندمان نهایی' },
+                  ]}
+                />
+                {qualityTab === 'yield' && yieldCandidates.length > 0 && (
+                  <label className="flex items-center gap-2 text-xs">
+                    <span className="text-slate-600 whitespace-nowrap">محصول:</span>
+                    <select
+                      value={yieldId}
+                      onChange={(e) => onParams({ yp: e.target.value })}
+                      className="field h-9 pointer-coarse:min-h-11 w-full sm:w-64 text-sm"
+                    >
+                      {yieldCandidates.map(([id, { name, n }]) => (
+                        <option key={id} value={id}>
+                          {name} ({fa(n)} بچ)
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+                {qualityTab === 'monthly' ? (
+                  hasQualityReturns ? (
+                    <>
+                      <span>برگشتی: <strong className="font-mono-num font-semibold text-slate-800">{fa(totalReturned)}</strong></span>
+                      <span aria-hidden="true">·</span>
+                      <span>انحراف: <strong className="font-mono-num font-semibold text-slate-800">{fa(totalDeviations)}</strong></span>
+                      <span aria-hidden="true">·</span>
+                      <span>خارج از محدوده: <strong className={`font-mono-num font-semibold ${totalYieldOuts > 0 ? 'text-red-700' : 'text-slate-800'}`}>{fa(totalYieldOuts)}</strong></span>
+                    </>
+                  ) : (
+                    <span>در این دوره بچ‌رکوردی برگشت نشده است.</span>
+                  )
+                ) : trendPoints.length > 0 ? (
+                  <>
+                    <span>تعداد بچ: <strong className="font-mono-num font-semibold text-slate-800">{fa(trendPoints.length)}</strong></span>
+                    <span aria-hidden="true">·</span>
+                    <span>میانگین: <strong className="font-mono-num font-semibold text-slate-800">{pct(avgProductYield)}</strong></span>
+                    {outOfRangeCount > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>خارج از محدوده: <strong className="font-mono-num font-semibold text-red-700">{fa(outOfRangeCount)}</strong></span>
+                      </>
+                    )}
+                    {trend.min !== null && trend.max !== null && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>محدودهٔ MBR: <strong className="font-mono-num font-semibold text-slate-800">{fa(trend.min)}٪ تا {fa(trend.max)}٪</strong></span>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <span>در این دوره راندمانی برای نمایش ثبت نشده است.</span>
+                )}
+              </p>
+            </div>
+          }
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {qualityTab === 'monthly' ? (
+              <ViewPanel panelKey="quality-monthly">
+                {hasQualityReturns ? (
+                  <ColumnChart
+                    categories={labels}
+                    height={210}
+                    emptyText="در این دوره بچ‌رکوردی برگشت نشده است."
+                    series={[
+                      { key: 'r', label: 'برگشتی', color: MUTED, values: quality.returned },
+                      { key: 'd', label: 'انحراف', color: SERIES_COLORS[1], values: quality.deviations },
+                      { key: 'y', label: 'راندمان خارج از محدوده', color: SERIES_COLORS[6], values: quality.yieldOuts },
+                    ]}
+                  />
+                ) : (
+                  <EmptyState
+                    compact
+                    icon={Undo2}
+                    title="در این دوره بچ‌رکوردی برگشت نشده است"
+                    hint={yieldCandidates.length > 0 ? 'برای مشاهدهٔ روند راندمان ثبت‌شده، تب «روند راندمان نهایی» را انتخاب کنید.' : 'پس از ثبت برگشت بچ‌رکوردها، آمار انحراف و راندمان اینجا نمایش داده می‌شود.'}
+                    className="rounded-lg bg-slate-50/70"
+                  />
+                )}
+              </ViewPanel>
+            ) : (
+              <ViewPanel panelKey={`quality-yield-${yieldId}`}>
+                {trendPoints.length > 0 ? (
+                  <YieldChart points={trendPoints} min={trend.min} max={trend.max} dayLabel={dayFa} />
+                ) : (
+                  <EmptyState
+                    compact
+                    icon={Gauge}
+                    title="در این دوره راندمانی ثبت نشده است"
+                    hint="راندمان نهایی هنگام ثبت برگشت بچ‌رکورد وارد می‌شود."
+                    className="rounded-lg bg-slate-50/70"
+                  />
+                )}
+              </ViewPanel>
+            )}
+          </AnimatePresence>
+        </ChartCard>
+
+        {/* Print A4: keep both charts fully rendered and visible */}
+        <div className="hidden print:block space-y-4">
           <ChartCard
-            className="lg:col-span-5"
             title="انحراف و راندمان در هر ماه"
-            empty={quality.returned.some((n) => n > 0) ? undefined : 'در این دوره بچ‌رکوردی برگشت نشده است.'}
+            empty={hasQualityReturns ? undefined : 'در این دوره بچ‌رکوردی برگشت نشده است.'}
             subtitle="بچ‌رکوردهای برگشتی هر ماه (خاکستری) و از آن‌ها چند انحراف یا راندمان خارج از محدوده داشته‌اند؛ نرخ دوره در «شاخص‌های کلیدی» است"
             legend={[
               { label: 'برگشتی', color: MUTED },
@@ -1230,49 +1430,42 @@ export function DashboardView({
               ]}
             />
           </ChartCard>
+          <ChartCard
+            title={`روند راندمان نهایی${yieldName ? ` — ${yieldName}` : ''}`}
+            empty={yieldCandidates.length ? undefined : 'هنوز راندمانی ثبت نشده است.'}
+            emptyHint="راندمان هنگام ثبت برگشت بچ‌رکورد وارد می‌شود."
+            emptyIcon={Gauge}
+            subtitle={
+              trend.min !== null && trend.max !== null
+                ? `نوار سبز: محدودهٔ مجاز MBR (${fa(trend.min)}٪ تا ${fa(trend.max)}٪)؛ نقطهٔ قرمز: بچ خارج از محدوده`
+                : 'برای این محصول محدودهٔ راندمان در MBR تعریف نشده است'
+            }
+            legend={
+              trendPoints.length
+                ? [
+                    { label: 'داخل محدوده', color: SERIES_COLORS[0] },
+                    { label: 'خارج از محدوده', color: CRITICAL },
+                  ]
+                : undefined
+            }
+            table={T.yield}
+          >
+            {trendPoints.length > 0 ? (
+              <YieldChart points={trendPoints} min={trend.min} max={trend.max} dayLabel={dayFa} />
+            ) : (
+              <EmptyState compact icon={Gauge} title="در این دوره راندمانی ثبت نشده است" hint="راندمان هنگام ثبت برگشت بچ‌رکورد وارد می‌شود." className="rounded-lg bg-slate-50/70" />
+            )}
+          </ChartCard>
         </div>
 
-        <ChartCard
-          title="روند راندمان نهایی"
-          empty={yieldCandidates.length ? undefined : 'هنوز راندمانی ثبت نشده است؛ راندمان هنگام ثبت برگشت بچ‌رکورد وارد می‌شود.'}
-          subtitle={
-            trend.min !== null && trend.max !== null
-              ? `نوار سبز: محدودهٔ مجاز MBR (${fa(trend.min)}٪ تا ${fa(trend.max)}٪)؛ نقطهٔ قرمز: بچ خارج از محدوده`
-              : 'برای این محصول محدودهٔ راندمان در MBR تعریف نشده است'
-          }
-          legend={
-            trendPoints.length
-              ? [
-                  { label: 'داخل محدوده', color: SERIES_COLORS[0] },
-                  { label: 'خارج از محدوده', color: CRITICAL },
-                ]
-              : undefined
-          }
-          table={T.yield}
-        >
-          {yieldCandidates.length > 0 && (
-            <label className="flex items-center gap-2 text-xs">
-              <span className="text-slate-600">محصول:</span>
-              <select value={yieldId} onChange={(e) => onParams({ yp: e.target.value })} className="field h-9 pointer-coarse:min-h-11 w-64 text-sm">
-                {yieldCandidates.map(([id, { name, n }]) => (
-                  <option key={id} value={id}>
-                    {name} ({fa(n)} بچ)
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {trendPoints.length > 0 ? (
-            <YieldChart points={trendPoints} min={trend.min} max={trend.max} dayLabel={dayFa} />
-          ) : (
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">در این دوره راندمانی ثبت نشده است؛ راندمان هنگام ثبت برگشت بچ‌رکورد وارد می‌شود.</p>
-          )}
-        </ChartCard>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Pair: comparable height time/line charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <ChartCard
+            className="lg:col-span-7 flex flex-col h-full"
             title="چاپ نسخهٔ کنترل‌شده"
             empty={printsReady && kpi.originals + kpi.reprints === 0 ? 'در این دوره نسخهٔ کنترل‌شده‌ای چاپ نشده است.' : undefined}
+            emptyHint="آمار این بخش پس از چاپ نسخهٔ اصلی یا مجدد در خطوط تولید ثبت می‌شود."
+            emptyIcon={FileText}
             subtitle={`نسخهٔ اصلی و چاپ مجدد، بر اساس تاریخ چاپ${printsReady ? `، چاپ مجدد در دوره: ${fa(kpi.reprints)}، ${before(kpiPrevAll.reprints, (n) => fa(n))}` : ''}`}
             legend={
               printsReady && hasTrend(prints.originals.map((n, i) => n + prints.reprints[i]))
@@ -1286,9 +1479,11 @@ export function DashboardView({
           >
             {printsReady ? (
               <>
-                <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 px-3 py-2">
+                <div className="grid grid-cols-2 gap-4 border-y border-slate-100 py-2.5 divide-x divide-x-reverse divide-slate-100">
                   <Figure label="نسخهٔ اصلی در دوره" value={fa(kpi.originals)} />
-                  <Figure label="چاپ مجدد در دوره" value={fa(kpi.reprints)} note={before(kpiPrevAll.reprints, (n) => fa(n), kpi.reprints, 0)} />
+                  <div className="ps-4">
+                    <Figure label="چاپ مجدد در دوره" value={fa(kpi.reprints)} note={before(kpiPrevAll.reprints, (n) => fa(n), kpi.reprints, 0)} />
+                  </div>
                 </div>
                 {hasTrend(prints.originals.map((n, i) => n + prints.reprints[i])) ? (
                   <ColumnChart
@@ -1300,9 +1495,13 @@ export function DashboardView({
                     ]}
                   />
                 ) : (
-                  <p className="text-xs text-slate-600">
-                    چاپ‌های این دوره همه در یک ماه بوده است؛ ماه آن در جدول آمده است.
-                  </p>
+                  <EmptyState
+                    compact
+                    icon={BarChart3}
+                    title="چاپ‌های این دوره در یک ماه ثبت شده‌اند"
+                    hint="برای مقایسهٔ جزئیات، روی دکمهٔ «جدول» در بالای کارت بزنید."
+                    className="rounded-lg bg-slate-50/70"
+                  />
                 )}
               </>
             ) : issuanceState.error ? (
@@ -1312,8 +1511,11 @@ export function DashboardView({
             )}
           </ChartCard>
           <ChartCard
+            className="lg:col-span-5 flex flex-col h-full"
             title="میانگین مدت مراحل (روز)"
             empty={stage.length ? undefined : 'در این دوره بچی صادر نشده است.'}
+            emptyHint="پس از صدور و برگشت بچ‌رکوردها، میانگین زمان هر مرحله برای هر خط محاسبه می‌شود."
+            emptyIcon={Timer}
             subtitle="بچ‌های صادرشده در این دوره، به تفکیک خط تولید؛ طول نوار کل مسیر از صدور تا بایگانی است. بررسی QA میان برگشت و بایگانی انجام می‌شود و جدا نوشته شده است"
             legend={[
               { label: 'صدور تا برگشت', color: SERIES_COLORS[0] },
@@ -1324,6 +1526,7 @@ export function DashboardView({
             <StackedBars
               unit=" روز"
               emptyText="در این دوره بچی صادر نشده است."
+              emptyHint="پس از صدور و برگشت بچ‌رکوردها، میانگین زمان هر مرحله محاسبه می‌شود."
               parts={[
                 { label: 'صدور تا برگشت', color: SERIES_COLORS[0] },
                 { label: 'برگشت تا بایگانی', color: SERIES_COLORS[2] },
@@ -1338,56 +1541,113 @@ export function DashboardView({
           </ChartCard>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <ChartCard
-            className="lg:col-span-7"
-            title="پرتولیدترین محصولات"
-            empty={top.length ? undefined : 'در این دوره بچی صادر نشده است.'}
-            subtitle="بیشترین بچ صادرشده در این دوره، با تعداد بچ‌های دارای انحراف"
-            hint="روی هر محصول بزنید تا بچ‌های آن بیاید"
-            table={T.top}
-            footer={drillFor('top')}
-          >
-            <BarList
-              items={top.map((t) => ({ key: t.productId, label: t.name, value: t.batches, note: `${fa(t.deviations)} انحراف` }))}
-              onSelect={drillProduct}
-            />
-          </ChartCard>
-          <ChartCard
-            className="lg:col-span-5"
-            title="نگهداری و امحا"
-            empty={Object.values(retention.counts).some((n) => n > 0) ? undefined : 'بچ‌رکورد بایگانی‌شده‌ای نیست.'}
-            subtitle="بچ‌رکوردهای بایگانی‌شده بر اساس وضعیت امروز؛ سررسید امحا یک سال پس از انقضا است"
-            table={T.retention}
-            footer={<MoreLink href={monitorHref('DESTRUCTION_DUE')}>پایش نگهداری و امحا</MoreLink>}
-          >
+        {/* Full-width two-panel Master-Detail card: top products beside selected product's batches */}
+        <ChartCard
+          title="پرتولیدترین محصولات"
+          empty={top.length ? undefined : 'در این دوره بچی صادر نشده است.'}
+          emptyHint="با صدور بچ‌رکورد در دورهٔ انتخاب‌شده، فهرست پرتولیدترین محصولات اینجا نمایش داده می‌شود."
+          emptyIcon={BarChart3}
+          subtitle="بیشترین بچ صادرشده در این دوره، با تعداد بچ‌های دارای انحراف"
+          hint="روی هر محصول بزنید تا بچ‌های آن در پنل کنار نمایش داده شود"
+          table={T.top}
+          maxRows={5}
+          expanded={showAllProducts}
+          onToggleExpanded={() => setShowAllProducts((v) => !v)}
+          selectedRow={selectedTopIndex >= 0 ? selectedTopIndex : null}
+          mainColClassName={drill?.chart === 'top' ? 'lg:col-span-6' : 'lg:col-span-6 print:col-span-12'}
+          sideColClassName={drill?.chart === 'top' ? 'lg:col-span-6' : 'lg:col-span-6 print:hidden'}
+          sidePanel={
+            <AnimatePresence mode="wait" initial={false}>
+              {drill?.chart === 'top' ? (
+                <ViewPanel panelKey={`top-${drill.productId ?? drill.title}`}>
+                  <DrillList
+                    compactHeader
+                    hideProduct
+                    title={drill.title}
+                    batches={drill.batches}
+                    onOpen={mayOpen('LINE_WORKSPACE') ? onOpenBatch : undefined}
+                    onClose={() => setDrill(null)}
+                  />
+                </ViewPanel>
+              ) : (
+                <ViewPanel panelKey="top-empty" className="print:hidden">
+                  <EmptyState
+                    compact
+                    icon={ListTree}
+                    title="محصولی انتخاب نشده است"
+                    hint="روی یکی از محصولات سمت راست بزنید تا بچ‌رکوردهای صادرشدهٔ آن در این بخش نمایش داده شود."
+                    className="min-h-44"
+                  />
+                </ViewPanel>
+              )}
+            </AnimatePresence>
+          }
+        >
+          <BarList
+            items={top.map((t) => ({ key: t.productId, label: t.name, value: t.batches, note: `${fa(t.deviations)} انحراف` }))}
+            selectedKey={selectedTopProductId}
+            maxItems={5}
+            expanded={showAllProducts}
+            onToggleExpanded={() => setShowAllProducts((v) => !v)}
+            onSelect={drillProduct}
+          />
+        </ChartCard>
+
+        {/* Full-width retention card: donut chart beside upcoming 90-day deadlines */}
+        <ChartCard
+          title="نگهداری و امحا"
+          empty={Object.values(retention.counts).some((n) => n > 0) ? undefined : 'بچ‌رکورد بایگانی‌شده‌ای نیست.'}
+          emptyHint="بچ‌رکوردها پس از اتمام بررسی تضمین کیفیت و ثبت بایگانی اینجا شمارش می‌شوند."
+          emptyIcon={Layers}
+          subtitle="بچ‌رکوردهای بایگانی‌شده بر اساس وضعیت امروز؛ سررسید امحا یک سال پس از انقضا است"
+          table={T.retention}
+          footer={<MoreLink href={monitorHref('DESTRUCTION_DUE')}>پایش نگهداری و امحا</MoreLink>}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
             <DonutChart
               summaryTitle="نگهداری بچ‌رکوردهای بایگانی‌شده"
               centerLabel="بایگانی‌شده"
               emptyText="بچ‌رکورد بایگانی‌شده‌ای نیست."
+              emptyHint="پس از بایگانی بچ‌رکوردها، وضعیت نگهداری آن‌ها اینجا نمایش داده می‌شود."
               segments={RETENTION.map((r) => ({ key: r.key, label: r.label, value: retention.counts[r.key], color: r.color, icon: r.icon }))}
               onSelect={mayOpen('STATISTICS_DASHBOARD') ? (key) => go(monitorHref(key === 'DUE' ? 'DESTRUCTION_DUE' : (key as MonitorStage))) : undefined}
             />
-            <div>
-              <h4 className="text-xs font-bold text-slate-700 mb-1.5">سررسیدهای ۹۰ روز آینده</h4>
+            <div className="min-w-0 md:border-s md:border-slate-100 md:ps-5">
+              <h4 className="text-xs font-bold text-slate-700 mb-2">سررسیدهای ۹۰ روز آینده</h4>
               {retention.upcoming.length ? (
-                <ul className="divide-y divide-slate-100 text-xs">
-                  {retention.upcoming.slice(0, 5).map((u) => (
-                    <li key={u.batch.id} className="flex items-center justify-between gap-2 py-1.5">
-                      <span className="font-mono-num font-normal" dir="ltr">
-                        {u.batch.batchNo}
-                      </span>
-                      <span className="truncate text-slate-600">{u.batch.nameFa}</span>
-                      <span className="font-mono-num text-slate-700 shrink-0">{fa(u.daysLeft)} روز</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="space-y-2">
+                  <ul className="divide-y divide-slate-100 text-xs">
+                    {retention.upcoming.map((u, idx) => {
+                      const hiddenOnScreen = retention.upcoming.length > 5 && !showAllUpcoming && idx >= 5;
+                      return (
+                        <li key={u.batch.id} className={`${hiddenOnScreen ? 'hidden print:flex' : 'flex'} items-center justify-between gap-2 py-2 first:pt-0`}>
+                          <span className="font-mono-num font-normal shrink-0" dir="ltr">
+                            {u.batch.batchNo}
+                          </span>
+                          <span className="truncate text-slate-600">{u.batch.nameFa}</span>
+                          <span className="font-mono-num text-slate-700 shrink-0">{fa(u.daysLeft)} روز</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {retention.upcoming.length > 5 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllUpcoming((v) => !v)}
+                      aria-expanded={showAllUpcoming}
+                      className="no-print touch-hit inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline cursor-pointer px-1 py-1"
+                    >
+                      {showAllUpcoming ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+                      {showAllUpcoming ? 'نمایش کمتر' : `نمایش بیشتر (${toPersianDigits(retention.upcoming.length - 5)} مورد دیگر)`}
+                    </button>
+                  )}
+                </div>
               ) : (
-                <p className="text-xs text-slate-600">سررسیدی در ۹۰ روز آینده نیست.</p>
+                <EmptyState compact icon={CheckCircle2} title="سررسیدی در ۹۰ روز آینده نیست" hint="در سه‌ماههٔ پیش رو هیچ بچ‌رکوردی به موعد امحا نمی‌رسد." />
               )}
             </div>
-          </ChartCard>
-        </div>
+          </div>
+        </ChartCard>
       </Section>
 
       <Section
@@ -1395,21 +1655,26 @@ export function DashboardView({
         badge={
           complaint.overdueNow + change.overdueNow > 0
             ? { text: `${fa(complaint.overdueNow + change.overdueNow)} دیرکرد باز`, tone: 'warning' }
-            : { text: `${fa(complaint.total)} شکایت · ${fa(change.total)} درخواست`, tone: 'neutral' }
+            : { text: `${fa(complaint.total)} شکایت، ${fa(change.total)} درخواست`, tone: 'neutral' }
         }
         collapsible
       >
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           <ChartCard
+            className="flex flex-col h-full"
             title="شکایات مشتری"
             subtitle={`بر اساس تاریخ دریافت${line === 'ALL' ? '' : '، فقط شکایات بچ‌های همین خط'}`}
             table={{ headers: ['ماه', 'دریافت‌شده'], rows: months.map((m, i) => [m.label, complaint.received[i]]) }}
             footer={<MoreLink href={listHref('COMPLAINTS')}>فهرست شکایات</MoreLink>}
           >
-            <div className="grid grid-cols-3 gap-3 rounded-lg bg-slate-50 px-3 py-2">
+            <div className="grid grid-cols-3 gap-3 border-y border-slate-100 py-2.5 divide-x divide-x-reverse divide-slate-100">
               <Figure label="دریافت در دوره" value={fa(complaint.total)} note={prevEmpty ? undefined : `دورهٔ قبل: ${fa(complaintsBefore)}${formatDelta(complaint.total, complaintsBefore, 0)}`} />
-              <Figure label="وارد (تأیید کمیته)" value={fa(complaint.valid)} />
-              <Figure label="بسته‌شده" value={pct(complaint.closedShare)} />
+              <div className="ps-3">
+                <Figure label="وارد (تأیید کمیته)" value={fa(complaint.valid)} />
+              </div>
+              <div className="ps-3">
+                <Figure label="بسته‌شده" value={pct(complaint.closedShare)} />
+              </div>
             </div>
             {withoutBatchInPeriod > 0 && (
               <p className="text-xs text-slate-600">{fa(withoutBatchInPeriod)} شکایت بدون بچ در این دوره، خارج از فیلتر خط و محصول (در عددهای بالا نیامده)</p>
@@ -1424,26 +1689,36 @@ export function DashboardView({
                 </div>
               </div>
             )}
-            <ColumnChart categories={labels} height={SECONDARY_HEIGHT} emptyText="در این دوره شکایتی دریافت نشده است." series={[{ key: 'c', label: 'شکایت', color: SERIES_COLORS[0], values: complaint.received }]} />
+            <ColumnChart
+              categories={labels}
+              height={SECONDARY_HEIGHT}
+              emptyText="در این دوره شکایتی دریافت نشده است."
+              emptyHint="شکایت‌های ثبت‌شده در بازهٔ انتخابی بر اساس تاریخ دریافت اینجا نمایش داده می‌شوند."
+              series={[{ key: 'c', label: 'شکایت', color: SERIES_COLORS[0], values: complaint.received }]}
+            />
             {complaint.areas.length > 0 && (
-              <div>
+              <div className="border-t border-slate-100 pt-3">
                 <h4 className="text-xs font-bold text-slate-700 mb-1.5">زمینه‌های شکایت</h4>
                 <BarList items={complaint.areas.map((a) => ({ key: a.id, label: a.titleFa, value: a.count }))} />
               </div>
             )}
           </ChartCard>
 
-
           <ChartCard
+            className="flex flex-col h-full"
             title="درخواست‌های ایجاد / تغییر بچ‌رکورد"
             subtitle={`بر اساس تاریخ ثبت درخواست${line === 'ALL' ? '' : '، درخواست‌های محصولات همین خط'}`}
             table={{ headers: ['ماه', 'ثبت‌شده'], rows: months.map((m, i) => [m.label, change.registered[i]]) }}
             footer={<MoreLink href={listHref('CHANGE_REQUESTS')}>فهرست درخواست‌ها</MoreLink>}
           >
-            <div className="grid grid-cols-3 gap-3 rounded-lg bg-slate-50 px-3 py-2">
+            <div className="grid grid-cols-3 gap-3 border-y border-slate-100 py-2.5 divide-x divide-x-reverse divide-slate-100">
               <Figure label="ثبت در دوره" value={fa(change.total)} />
-              <Figure label={`باز بیش از ${fa(qualityAlertDays.changeRequest)} روز`} value={fa(change.overdueNow)} tone={change.overdueNow ? 'warning' : undefined} />
-              <Figure label="میانگین روز تا اجرا" value={fa(change.avgDaysToComplete, 1)} />
+              <div className="ps-3">
+                <Figure label={`باز بیش از ${fa(qualityAlertDays.changeRequest)} روز`} value={fa(change.overdueNow)} tone={change.overdueNow ? 'warning' : undefined} />
+              </div>
+              <div className="ps-3">
+                <Figure label="میانگین روز تا اجرا" value={fa(change.avgDaysToComplete, 1)} />
+              </div>
             </div>
             <DonutChart
               summaryTitle="وضعیت درخواست‌های دوره"
@@ -1451,6 +1726,7 @@ export function DashboardView({
               centerValue={null}
               size={hasTrend(change.registered) ? 148 : 176}
               emptyText="در این دوره درخواستی ثبت نشده است."
+              emptyHint="درخواست‌های ایجاد یا تغییر ثبت‌شده در این دوره اینجا دسته‌بندی می‌شوند."
               onSelect={mayOpen('CHANGE_REQUESTS') ? (groupId) => setDrill({ chart: 'requests', groupId }) : undefined}
               segments={CHANGE_STATUS_GROUPS.map((g, i) => ({ key: g.id, label: g.titleFa, value: change.byStatus[i], color: i < 3 ? STATUS_BLUES[i] : MUTED }))}
             />
@@ -1539,11 +1815,19 @@ export function DashboardView({
                     زنجیرهٔ ممیزی در رویداد شمارهٔ {fa(Number(audit.data.chain.brokenAtId))} شکسته است؛ موضوع را فوراً بررسی کنید
                   </p>
                 )}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg bg-slate-50 px-3 py-2">
-                  <Figure label="رویداد در دوره" value={fa(audit.data.total)} />
-                  <Figure label="کاربر فعال" value={fa(audit.data.users)} />
-                  <Figure label="امضای الکترونیکی" value={fa(audit.data.signatures)} />
-                  <Figure label="ورود ناموفق" value={fa(audit.data.failedLogins)} tone={audit.data.failedLogins ? 'warning' : undefined} />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-3 border-y border-slate-100 py-3 sm:divide-x sm:divide-x-reverse sm:divide-slate-100">
+                  <div className="sm:pe-4">
+                    <Figure label="رویداد در دوره" value={fa(audit.data.total)} />
+                  </div>
+                  <div className="sm:px-4">
+                    <Figure label="کاربر فعال" value={fa(audit.data.users)} />
+                  </div>
+                  <div className="sm:px-4">
+                    <Figure label="امضای الکترونیکی" value={fa(audit.data.signatures)} />
+                  </div>
+                  <div className="sm:ps-4">
+                    <Figure label="ورود ناموفق" value={fa(audit.data.failedLogins)} tone={audit.data.failedLogins ? 'warning' : undefined} />
+                  </div>
                 </div>
                 {audit.data.lastAt && (
                   <p className="text-xs text-slate-600">

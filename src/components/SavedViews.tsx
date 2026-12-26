@@ -65,7 +65,7 @@ export function SavedViews({ screen, params, search, onParams, onSearch, onRefre
       <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
         <Bookmark className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
         نماهای من
-        {visible.length === 0 && !loading && !loadError && <span className="font-normal text-slate-600">· فیلتر فعلی را برای دسترسی سریع ذخیره کنید</span>}
+        {visible.length === 0 && !loading && !loadError && <span className="font-normal text-slate-600">— فیلتر فعلی را برای دسترسی سریع ذخیره کنید</span>}
       </h2>
       <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" disabled={loading || !!loadError} onClick={() => edit({ kind: 'create' })}>ذخیرهٔ نمای فعلی</button>
     </div>

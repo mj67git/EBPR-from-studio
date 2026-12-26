@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ChevronDown, FileText, Loader2, Printer, RotateCcw, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronDown, FileText, Loader2, Printer, RotateCcw, ScanLine, ShieldCheck, XCircle } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { Issuance, ISSUANCE_STATUS_LABELS_FA, IssuanceStatus, parsePageList } from '../domain/issuance';
 import type { BatchIssuance } from '../hooks/useBatchIssuance';
@@ -35,10 +35,15 @@ export const IssuancePanel: React.FC<{
   batchId: string;
   /** The batch is archived or destroyed: the register is kept for reference, so it starts closed */
   settled?: boolean;
-}> = ({ issuance, canRender, batchId, settled = false }) => {
+  /** The batch is waiting to be archived: open automatically when open/printing copies block archiving */
+  highlightOpen?: boolean;
+  /** Opens the QR reconciliation dialog for open printed copies */
+  onReconcile?: () => void;
+}> = ({ issuance, canRender, batchId, settled = false, highlightOpen = false, onReconcile }) => {
   const { can } = useAuth();
   const [approving, setApproving] = useState<Issuance | null>(null);
   const [rejecting, setRejecting] = useState<Issuance | null>(null);
+  const [failing, setFailing] = useState<Issuance | null>(null);
   // Open while something may still be done; closed for a settled batch unless a request or error waits
   const [toggled, setToggled] = useState<boolean | null>(null);
   const { overview, copies, busy, error } = issuance;
@@ -52,8 +57,10 @@ export const IssuancePanel: React.FC<{
 
   const pending = copies.filter((c) => c.status === 'REQUESTED' || c.status === 'APPROVED').length;
   const failed = copies.filter((c) => c.status === 'FAILED').length;
-  // Compact by default so the A4 preview stays in view; open automatically when a request, failure or error waits
-  const needsAttention = pending > 0 || failed > 0 || !!error;
+  const openCount = copies.filter((c) => c.status === 'ISSUED').length;
+  const printingCount = copies.filter((c) => c.status === 'PRINTING').length;
+  // Compact by default so the A4 preview stays in view; open automatically when action is needed
+  const needsAttention = pending > 0 || failed > 0 || !!error || (highlightOpen && (openCount > 0 || printingCount > 0));
   const expanded = toggled ?? (!settled && needsAttention ? true : needsAttention);
   const setExpanded = (f: (v: boolean) => boolean) => setToggled(f(expanded));
 
@@ -70,6 +77,12 @@ export const IssuancePanel: React.FC<{
         <span className="section-title">نسخه‌های چاپی کنترل‌شده</span>
         <span className="chip chip-neutral">{toPersianDigits(copies.length)}</span>
         {pending > 0 && <span className="chip chip-info">{toPersianDigits(pending)} درخواست باز</span>}
+        {openCount > 0 && (
+          <span className={`chip ${highlightOpen ? 'chip-warning' : 'chip-info'}`}>
+            {toPersianDigits(openCount)} نسخه باز{highlightOpen ? ' (مانع بایگانی)' : ''}
+          </span>
+        )}
+        {printingCount > 0 && <span className="chip chip-warning">{toPersianDigits(printingCount)} در حال چاپ</span>}
         {failed > 0 && <span className="chip chip-danger">{toPersianDigits(failed)} ناموفق</span>}
         <ChevronDown className={`w-4 h-4 text-slate-600 ms-auto transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
@@ -161,6 +174,29 @@ export const IssuancePanel: React.FC<{
                                 {c.status === 'FAILED' ? 'چاپ دوباره' : 'چاپ'}
                               </button>
                             )}
+                          {c.status === 'ISSUED' && can('batch.track') && onReconcile && (
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={onReconcile}
+                              className="btn btn-sm btn-secondary whitespace-nowrap"
+                            >
+                              <ScanLine className="w-3.5 h-3.5" aria-hidden="true" />
+                              تطبیق با بارکد
+                            </button>
+                          )}
+                          {c.status === 'PRINTING' && can('issuance.approve') && (
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() => setFailing(c)}
+                              className="btn btn-sm btn-secondary whitespace-nowrap"
+                              title="اگر فرآیند چاپ متوقف یا قطع شده است، وضعیت را به «چاپ ناموفق» تغییر دهید"
+                            >
+                              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              ثبت چاپ ناموفق
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -225,6 +261,17 @@ export const IssuancePanel: React.FC<{
           confirmLabel="رد درخواست"
           onConfirm={(reason) => issuance.rejectReprint(rejecting, reason)}
           onClose={() => setRejecting(null)}
+        />
+      )}
+
+      {failing && (
+        <ReasonDialog
+          title={`ثبت چاپ ناموفق برای ${failing.serial}`}
+          icon={XCircle}
+          label="دلیل متوقف شدن چاپ (مثلاً قطع شدن سرور یا عدم تکمیل PDF)"
+          confirmLabel="ثبت چاپ ناموفق"
+          onConfirm={(reason) => issuance.markPrintFailed(failing, reason)}
+          onClose={() => setFailing(null)}
         />
       )}
     </div>

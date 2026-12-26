@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { CheckCircle2, ChevronLeft, Clock, MessageSquareWarning, Plus, Search, X } from 'lucide-react';
 import {
   closeBlockers,
@@ -33,6 +34,7 @@ import { Pager } from './ui/Pager';
 import { SortColumn, SortSelect, SortTh, useTableSort } from './ui/SortableTable';
 import { PageHeader } from './ui/PageHeader';
 import { DocCode } from './ui/DocCode';
+import { ViewPanel } from './ui/MotionPanel';
 import { StatusFilterBar } from './ui/StatusFilterBar';
 import { SearchField } from './ui/SearchField';
 import { matchesSearch, searchTerms } from '../utils/search';
@@ -302,109 +304,116 @@ export function ComplaintsView({
       />
 
       <div className="card overflow-hidden">
-        {visible.length === 0 ? (
-          scoped.length === 0 ? (
-            batchFilter ? (
-              <EmptyState title="برای این بچ شکایتی ثبت نشده است" hint="برای دیدن همهٔ شکایات، «همهٔ شکایات» را در نوار بالا بزنید." />
-            ) : (
-              <EmptyState
-                title="هنوز شکایتی ثبت نشده است"
-                hint={
-                  canManage
-                    ? 'هر شکایت دریافتی از مشتری یا پخش را با «ثبت شکایت جدید» در بالای صفحه ثبت کنید.'
-                    : 'شکایت‌های ثبت‌شده اینجا نمایش داده می‌شوند.'
-                }
-              />
-            )
-          ) : (
-            <EmptyState
-              title="شکایتی با این مشخصات پیدا نشد"
-              hint="جستجو یا فیلتر وضعیت را تغییر دهید."
-              icon={Search}
-              compact
-              action={
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setQuery(''); setStatusFilter(''); }}>
-                  <X className="w-4 h-4" aria-hidden="true" />
-                  پاک کردن جستجو و فیلتر
-                </button>
-              }
-            />
-          )
-        ) : (
-          <>
-            {/* Phones: one card per complaint, status and next step in view */}
-            <SortSelect columns={columns} sort={sort} onChange={setSortParam} className="md:hidden px-3 pt-3" />
-            <ul className="list-in md:hidden divide-y divide-slate-100">
-              {paged.items.map((c) => {
-                const x = cellsOf(c, true);
-                return (
-                  <li key={c.id}>
-                    <button type="button" onClick={() => setEditingId(c.id)} className="w-full text-start p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="font-mono-num font-bold whitespace-nowrap shrink-0" dir="ltr">
-                          {c.complaintNo}
-                        </span>
-                        {x.status}
-                      </span>
-                      <span className="block">{x.product}</span>
-                      <span className="block text-sm">{c.complainant}</span>
-                      <span className="block ui-caption text-slate-600">{complaintAreasFa(c)}</span>
-                      <span className="flex flex-wrap items-center gap-2 ui-caption">
-                        <span className="text-slate-600 font-mono-num">دریافت {toPersianDigits(c.receivedDateFa)}</span>
-                        {x.days}
-                      </span>
+        <AnimatePresence mode="wait" initial={false}>
+          {visible.length === 0 ? (
+            <ViewPanel
+              key={`${statusFilter || 'ALL'}-${scoped.length === 0 ? 'none' : 'no-match'}`}
+              panelKey={`${statusFilter || 'ALL'}-${scoped.length === 0 ? 'none' : 'no-match'}`}
+            >
+              {scoped.length === 0 ? (
+                batchFilter ? (
+                  <EmptyState title="برای این بچ شکایتی ثبت نشده است" hint="برای دیدن همهٔ شکایات، «همهٔ شکایات» را در نوار بالا بزنید." />
+                ) : (
+                  <EmptyState
+                    title="هنوز شکایتی ثبت نشده است"
+                    hint={
+                      canManage
+                        ? 'هر شکایت دریافتی از مشتری یا پخش را با «ثبت شکایت جدید» در بالای صفحه ثبت کنید.'
+                        : 'شکایت‌های ثبت‌شده اینجا نمایش داده می‌شوند.'
+                    }
+                  />
+                )
+              ) : (
+                <EmptyState
+                  title="شکایتی با این مشخصات پیدا نشد"
+                  hint="جستجو یا فیلتر وضعیت را تغییر دهید."
+                  icon={Search}
+                  compact
+                  action={
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setQuery(''); setStatusFilter(''); }}>
+                      <X className="w-4 h-4" aria-hidden="true" />
+                      پاک کردن جستجو و فیلتر
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="hidden md:block overflow-x-auto table-scroll">
-              <table className="table-ui">
-                <thead>
-                  <tr>
-                    {columns.map((c) => (
-                      <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
-                    ))}
-                    <th className="w-8">
-                      <span className="sr-only">باز کردن</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.items.map((c) => {
-                    const x = cellsOf(c);
-                    return (
-                      <tr
-                        key={c.id}
-                        onClick={() => setEditingId(c.id)}
-                        className="group hover:bg-slate-50 cursor-pointer"
-                      >
-                        <td className="font-mono-num font-bold" dir="ltr">
-                          {/* The row opens with the mouse; the keyboard and screen readers open through this link */}
-                          <a href={routeHash({ view: 'COMPLAINTS', complaintNo: c.complaintNo })} onClick={(e) => e.preventDefault()} className="hover:underline">
+                  }
+                />
+              )}
+            </ViewPanel>
+          ) : (
+            <ViewPanel key={`${statusFilter || 'ALL'}-list`} panelKey={`${statusFilter || 'ALL'}-list`}>
+              {/* Phones: one card per complaint, status and next step in view */}
+              <SortSelect columns={columns} sort={sort} onChange={setSortParam} className="md:hidden px-3 pt-3" />
+              <ul className="md:hidden divide-y divide-slate-100">
+                {paged.items.map((c) => {
+                  const x = cellsOf(c, true);
+                  return (
+                    <li key={c.id}>
+                      <button type="button" onClick={() => setEditingId(c.id)} className="w-full text-start p-3 space-y-1.5 hover:bg-slate-50 cursor-pointer">
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="font-mono-num font-bold whitespace-nowrap shrink-0" dir="ltr">
                             {c.complaintNo}
-                          </a>
-                        </td>
-                        <td className="font-mono-num">{toPersianDigits(c.receivedDateFa)}</td>
-                        <td>{x.product}</td>
-                        <td>
-                          <div>{c.complainant}</div>
-                          {c.customerLetterNo && <div className="ui-caption text-slate-600">نامهٔ {c.customerLetterNo}</div>}
-                        </td>
-                        <td className="max-w-56">{complaintAreasFa(c)}</td>
-                        <td>{x.status}</td>
-                        <td>{x.days}</td>
-                        <td className="text-slate-500 group-hover:text-brand-800">
-                          <ChevronLeft className="w-4 h-4" />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                          </span>
+                          {x.status}
+                        </span>
+                        <span className="block">{x.product}</span>
+                        <span className="block text-sm">{c.complainant}</span>
+                        <span className="block ui-caption text-slate-600">{complaintAreasFa(c)}</span>
+                        <span className="flex flex-wrap items-center gap-2 ui-caption">
+                          <span className="text-slate-600 font-mono-num">دریافت {toPersianDigits(c.receivedDateFa)}</span>
+                          {x.days}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden md:block overflow-x-auto table-scroll">
+                <table className="table-ui">
+                  <thead>
+                    <tr>
+                      {columns.map((c) => (
+                        <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} />
+                      ))}
+                      <th className="w-8">
+                        <span className="sr-only">باز کردن</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paged.items.map((c) => {
+                      const x = cellsOf(c);
+                      return (
+                        <tr
+                          key={c.id}
+                          onClick={() => setEditingId(c.id)}
+                          className="group hover:bg-slate-50 cursor-pointer"
+                        >
+                          <td className="font-mono-num font-bold" dir="ltr">
+                            {/* The row opens with the mouse; the keyboard and screen readers open through this link */}
+                            <a href={routeHash({ view: 'COMPLAINTS', complaintNo: c.complaintNo })} onClick={(e) => e.preventDefault()} className="hover:underline">
+                              {c.complaintNo}
+                            </a>
+                          </td>
+                          <td className="font-mono-num">{toPersianDigits(c.receivedDateFa)}</td>
+                          <td>{x.product}</td>
+                          <td>
+                            <div>{c.complainant}</div>
+                            {c.customerLetterNo && <div className="ui-caption text-slate-600">نامهٔ {c.customerLetterNo}</div>}
+                          </td>
+                          <td className="max-w-56">{complaintAreasFa(c)}</td>
+                          <td>{x.status}</td>
+                          <td>{x.days}</td>
+                          <td className="text-slate-500 group-hover:text-brand-800">
+                            <ChevronLeft className="w-4 h-4" />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </ViewPanel>
+          )}
+        </AnimatePresence>
         <Pager
           page={paged.page}
           pageCount={paged.pageCount}

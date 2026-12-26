@@ -19,6 +19,7 @@ import { SortColumn, SortSelect, SortTh } from './ui/SortableTable';
 import { auditWorkbook } from '../utils/auditXlsx';
 import { toPersianDigits } from '../utils/pagination';
 import { Pager } from './ui/Pager';
+import { CollapsePanel } from './ui/MotionPanel';
 
 /** One list of action names for the whole app (domain/auditLabels.ts) */
 export const AUDIT_ACTION_LABELS_FA = AUDIT_ACTION_FA;
@@ -543,10 +544,10 @@ export const AuditTrailView: React.FC<{
                     {expanded === e.id ? 'بستن جزئیات' : 'جزئیات تغییرات'}
                   </button>
                 )}
-                {detail && expanded === e.id && (
-                  <div id={`audit-details-m-${e.id}`} className="overflow-x-auto">
+                {detail && (
+                  <CollapsePanel open={expanded === e.id} id={`audit-details-m-${e.id}`} className="overflow-x-auto">
                     <EntryDetails details={e.details} entityType={e.entityType} />
-                  </div>
+                  </CollapsePanel>
                 )}
               </li>
             );

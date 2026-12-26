@@ -5,11 +5,92 @@ import { ApiError } from '../../api/client';
 import { ErrorNotice } from './ErrorNotice';
 import { FieldLabel, FormFooter } from './FormLayout';
 
-/** Asks before a form with unsaved changes is closed; true when it may close */
-export const confirmDiscard = (dirty: boolean, message = 'تغییرات ذخیره‌نشدهٔ این فرم از بین می‌رود. بسته شود؟') => !dirty || window.confirm(message);
-
 /** Asked before leaving or removing a Word import whose edits are not saved as a draft */
 export const IMPORT_DISCARD_MESSAGE = 'ویرایش‌های فایل Word هنوز به‌صورت پیش‌نویس ذخیره نشده‌اند و از بین می‌روند. ادامه می‌دهید؟';
+
+const DEFAULT_DISCARD_MESSAGE = 'تغییرات ذخیره‌نشدهٔ این فرم از بین می‌رود. بسته شود؟';
+
+interface PendingConfirm {
+  message: string;
+  confirmLabel: string;
+  resolve: (accepted: boolean) => void;
+}
+
+let pendingConfirm: PendingConfirm | null = null;
+const confirmListeners = new Set<() => void>();
+const notifyConfirm = () => confirmListeners.forEach((fn) => fn());
+
+/** Opens an in-app confirmation modal when there are unsaved changes; resolves true when discarding is allowed */
+export function requestDiscardConfirm(
+  dirty: boolean,
+  message = DEFAULT_DISCARD_MESSAGE,
+  confirmLabel = 'بستن بدون ذخیره'
+): Promise<boolean> {
+  if (!dirty) return Promise.resolve(true);
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    // If a confirmation is already visible, dismiss the previous promise safely as cancelled
+    if (pendingConfirm) pendingConfirm.resolve(false);
+    pendingConfirm = { message, confirmLabel, resolve };
+    notifyConfirm();
+  });
+}
+
+/** Convenience wrapper for button handlers that run an action only after confirming unsaved-change discard */
+export function confirmDiscardThen(
+  dirty: boolean,
+  onConfirm: () => void,
+  message = DEFAULT_DISCARD_MESSAGE,
+  confirmLabel = 'بستن بدون ذخیره'
+): void {
+  if (!dirty) {
+    onConfirm();
+    return;
+  }
+  void requestDiscardConfirm(true, message, confirmLabel).then((accepted) => {
+    if (accepted) onConfirm();
+  });
+}
+
+/** Mounted once at the app root (alongside Toaster) to render non-blocking discard confirmations */
+export function ConfirmHost() {
+  const [current, setCurrent] = useState<PendingConfirm | null>(pendingConfirm);
+  useEffect(() => {
+    const sync = () => setCurrent(pendingConfirm);
+    confirmListeners.add(sync);
+    return () => {
+      confirmListeners.delete(sync);
+    };
+  }, []);
+
+  if (!current) return null;
+
+  const finish = (accepted: boolean) => {
+    if (pendingConfirm !== current) return;
+    pendingConfirm = null;
+    notifyConfirm();
+    current.resolve(accepted);
+  };
+
+  return (
+    <Dialog
+      title="تأیید بستن فرم"
+      onClose={() => finish(false)}
+      width="max-w-sm"
+      bodyClassName="min-h-0 flex flex-col"
+    >
+      <div className="p-5 text-sm text-slate-700 leading-relaxed">{current.message}</div>
+      <FormFooter>
+        <button type="button" autoFocus onClick={() => finish(false)} className="btn btn-secondary">
+          ادامهٔ ویرایش
+        </button>
+        <button type="button" onClick={() => finish(true)} className="btn btn-danger">
+          {current.confirmLabel}
+        </button>
+      </FormFooter>
+    </Dialog>
+  );
+}
 
 /**
  * Plays the closing of a dialog that has just been removed. Dialogs close by their parent dropping
@@ -136,7 +217,13 @@ export function Dialog({
   closeOnBackdrop?: boolean;
 }) {
   const close = () => {
-    if (confirmDiscard(dirty)) onClose();
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    void requestDiscardConfirm(true).then((accepted) => {
+      if (accepted) onClose();
+    });
   };
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);

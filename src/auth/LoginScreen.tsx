@@ -1,8 +1,9 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Circle, Eye, EyeOff, KeyRound, Loader2, LogIn, ShieldCheck } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { useAuth } from './AuthContext';
 import { ErrorNotice } from '../components/ui/ErrorNotice';
+import { Dialog } from '../components/ui/Dialog';
 
 const inputClass = 'field h-10';
 
@@ -98,7 +99,7 @@ function AuthCard({
   return (
     <main className="app-backdrop min-h-[100dvh] flex items-center justify-center p-4 lg:p-8" dir="rtl">
       <div
-        className={`w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_40px_-20px_rgb(15_23_42/0.18)] ${
+        className={`w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-20px_rgb(15_23_42/0.18)] ${
           showBrandPanel ? 'max-w-sm lg:max-w-4xl lg:grid lg:grid-cols-2' : 'max-w-sm'
         }`}
       >
@@ -272,27 +273,9 @@ export function ChangePasswordScreen({
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const titleId = useId();
   const errorId = useId();
   const capsId = useId();
   const canCancel = !!onDone && !user?.mustChangePassword;
-
-  // Close modal on Escape and restore focus to the trigger when dismissed
-  useEffect(() => {
-    if (!asDialog) return;
-    const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && canCancel && !busy) {
-        e.preventDefault();
-        onDone?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      prevFocused?.focus?.();
-    };
-  }, [asDialog, canCancel, busy, onDone]);
 
   const usernameLower = user?.username?.toLowerCase() ?? '';
   const ruleLength = next.length >= MIN_PASSWORD_LENGTH;
@@ -407,28 +390,18 @@ export function ChangePasswordScreen({
 
   if (asDialog) {
     return (
-      <div
-        className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45"
-        dir="rtl"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget && canCancel && !busy) onDone?.();
+      <Dialog
+        title={title}
+        subtitle={subtitle}
+        icon={KeyRound}
+        width="max-w-sm"
+        closeOnBackdrop={canCancel && !busy}
+        onClose={() => {
+          if (canCancel && !busy) onDone?.();
         }}
       >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
-        >
-          <div className="text-center space-y-1 mb-5">
-            <h2 id={titleId} className="text-lg font-bold text-slate-900">
-              {title}
-            </h2>
-            <p className="text-sm text-slate-600">{subtitle}</p>
-          </div>
-          {formContent}
-        </div>
-      </div>
+        <div className="p-5">{formContent}</div>
+      </Dialog>
     );
   }
 

@@ -1,5 +1,6 @@
 import { SavedViews } from './SavedViews';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Check,
@@ -24,6 +25,7 @@ import { ShamsiDatePicker } from './ShamsiDatePicker';
 import { YIELD_STATUS_FA } from '../domain/yield';
 import { isQaReviewPending, QA_REVIEW_STATE_FA } from '../domain/qaReview';
 import { Pager } from './ui/Pager';
+import { ViewPanel } from './ui/MotionPanel';
 import type { BatchListResponse } from '../domain/batchListApi';
 import { BATCH_LIST_FILTERS, type BatchListStatus } from '../domain/batchListFilters';
 import { api } from '../api/client';
@@ -589,7 +591,7 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                       className="w-full min-h-11 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-start hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 cursor-pointer"
                     >
                       <span className="font-mono-num font-semibold text-slate-900" dir="ltr">{batch.batchNo}</span>
-                      <span className="text-xs text-slate-600">{PRODUCTION_UNITS.find(unit => unit.id === batch.unitId)?.nameFa} · {batch.nameFa}</span>
+                      <span className="text-xs text-slate-600">{PRODUCTION_UNITS.find(unit => unit.id === batch.unitId)?.nameFa}، {batch.nameFa}</span>
                     </button>
                   </li>
                 ))}
@@ -905,17 +907,28 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
                   {STATUS_FILTERS.map((f) => {
                     const n = list?.statusCounts[f.id] ?? 0;
                     if (n === 0 && f.id !== 'ALL' && f.id !== statusFilter) return null;
+                    const active = statusFilter === f.id;
                     return (
                       <button
                         key={f.id}
                         type="button"
-                        aria-pressed={statusFilter === f.id}
+                        aria-pressed={active}
                         onClick={() => setStatusFilter(f.id)}
-                        className={`h-7 pointer-coarse:min-h-11 px-2.5 rounded font-semibold transition-colors cursor-pointer ${
-                          statusFilter === f.id ? `bg-white shadow-xs ${f.tone}` : 'text-slate-600 hover:text-slate-900'
+                        className={`relative h-7 pointer-coarse:min-h-11 px-2.5 rounded font-semibold transition-colors cursor-pointer ${
+                          active ? f.tone : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {f.label} <span className="font-mono-num">({toPersianDigits(n)})</span>
+                        {active && (
+                          <motion.span
+                            layoutId="batch-status-filter-pill"
+                            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded bg-white shadow-xs"
+                          />
+                        )}
+                        <span className="relative z-10">
+                          {f.label} <span className="font-mono-num">({toPersianDigits(n)})</span>
+                        </span>
                       </button>
                     );
                   })}
@@ -933,91 +946,99 @@ export const BprStatisticsDashboard: React.FC<BprStatisticsDashboardProps> = ({
 
             {/* Batch list: one card per batch on a phone, a table on a wider screen */}
             <div className="border border-slate-200 rounded-xl overflow-hidden">
-              {!list ? <div className="p-6 text-sm text-slate-600" role="status">در حال بارگذاری فهرست بچ‌ها…</div> : substanceBatches.length === 0 ? (
-                <EmptyState
-                  compact
-                  title="بچ‌رکوردی با این فیلترها یافت نشد"
-                  hint={`سال: ${selectedYear === 'ALL' ? 'همهٔ سال‌ها' : toPersianDigits(selectedYear)}؛ خط: ${activeUnitSummary?.unit.nameFa}؛ محصول: ${selectedSubstanceName}${dashboardSearch ? `؛ جستجو: ${dashboardSearch}` : ''}${statusFilter !== 'ALL' ? `؛ وضعیت: ${STATUS_FILTERS.find(f => f.id === statusFilter)?.label}` : ''}.`}
-                  action={dashboardSearch || statusFilter !== 'ALL' ? (
-                    <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => { setDashboardSearch(''); setDebouncedSearch(''); setStatusFilter('ALL'); }}>پاک‌کردن فیلترها</button>
-                  ) : selectedYear !== 'ALL' ? (
-                    <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => setSelectedYear('ALL')}>نمایش همهٔ سال‌ها</button>
-                  ) : undefined}
-                />
-              ) : (
-                <>
-                  <SortSelect columns={LEDGER_COLUMNS} sort={ledgerSort.sort} onChange={ledgerSort.setSortParam} className="md:hidden px-4 pt-3" />
-                  <ul className="md:hidden divide-y divide-slate-200 text-sm">
-                    {pagedBatches.items.map((batch, idx) => {
-                      const c = ledgerCells(batch, idx);
-                      return (
-                        <li key={batch.id} className={`p-3 space-y-2.5 ${c.editing ? 'bg-amber-50/50 outline outline-2 -outline-offset-2 outline-amber-300' : ''}`}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">{c.batchNo}</div>
-                            <span className="font-mono-num text-slate-600 shrink-0">{c.size}</span>
-                          </div>
-                          <dl className="grid grid-cols-3 gap-2">
-                            <div>
-                              <dt className="text-slate-600 mb-0.5">صدور</dt>
-                              <dd>{c.issue}</dd>
+              <AnimatePresence mode="wait" initial={false}>
+                {!list ? (
+                  <ViewPanel key="loading" panelKey="loading" className="p-6 text-sm text-slate-600" role="status">
+                    در حال بارگذاری فهرست بچ‌ها…
+                  </ViewPanel>
+                ) : substanceBatches.length === 0 ? (
+                  <ViewPanel key={`${statusFilter}-empty`} panelKey={`${statusFilter}-empty`}>
+                    <EmptyState
+                      compact
+                      title="بچ‌رکوردی با این فیلترها یافت نشد"
+                      hint={`سال: ${selectedYear === 'ALL' ? 'همهٔ سال‌ها' : toPersianDigits(selectedYear)}؛ خط: ${activeUnitSummary?.unit.nameFa}؛ محصول: ${selectedSubstanceName}${dashboardSearch ? `؛ جستجو: ${dashboardSearch}` : ''}${statusFilter !== 'ALL' ? `؛ وضعیت: ${STATUS_FILTERS.find(f => f.id === statusFilter)?.label}` : ''}.`}
+                      action={dashboardSearch || statusFilter !== 'ALL' ? (
+                        <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => { setDashboardSearch(''); setDebouncedSearch(''); setStatusFilter('ALL'); }}>پاک‌کردن فیلترها</button>
+                      ) : selectedYear !== 'ALL' ? (
+                        <button type="button" className="btn btn-sm btn-secondary pointer-coarse:min-h-11" onClick={() => setSelectedYear('ALL')}>نمایش همهٔ سال‌ها</button>
+                      ) : undefined}
+                    />
+                  </ViewPanel>
+                ) : (
+                  <ViewPanel key={`${statusFilter}-list`} panelKey={`${statusFilter}-list`}>
+                    <SortSelect columns={LEDGER_COLUMNS} sort={ledgerSort.sort} onChange={ledgerSort.setSortParam} className="md:hidden px-4 pt-3" />
+                    <ul className="md:hidden divide-y divide-slate-200 text-sm">
+                      {pagedBatches.items.map((batch, idx) => {
+                        const c = ledgerCells(batch, idx);
+                        return (
+                          <li key={batch.id} className={`p-3 space-y-2.5 ${c.editing ? 'bg-amber-50/50 outline outline-2 -outline-offset-2 outline-amber-300' : ''}`}>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">{c.batchNo}</div>
+                              <span className="font-mono-num text-slate-600 shrink-0">{c.size}</span>
                             </div>
-                            <div>
-                              <dt className="text-slate-600 mb-0.5">برگشت</dt>
-                              <dd>{c.ret}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-slate-600 mb-0.5">بایگانی</dt>
-                              <dd>{c.archive}</dd>
-                            </div>
-                          </dl>
-                          <div>{c.deviation}</div>
-                          <div>{c.reprocess}</div>
-                          <div>{c.actions}</div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div className="hidden md:block overflow-x-auto table-scroll">
-                    <table className="table-ui border-collapse">
-                      <thead>
-                        <tr>
-                          <th scope="col" className="p-2.5 w-10 text-center">ردیف</th>
-                          {LEDGER_COLUMNS.map((c, i) => (
-                            <SortTh
-                              key={c.key}
-                              label={c.label}
-                              sortKey={c.key}
-                              sort={ledgerSort.sort}
-                              onSort={ledgerSort.onSort}
-                              // Compact flexible widths reduce horizontal scroll beside the sidebar
-                              className={`p-2.5 whitespace-normal [&_button]:whitespace-normal [&_button]:text-start ${['min-w-32', 'min-w-20', 'min-w-24', 'min-w-32', 'min-w-32', 'min-w-32', 'min-w-32'][i]}`}
-                            />
-                          ))}
-                          <th scope="col" className="sticky end-0 z-10 bg-slate-50 border-s border-slate-200 p-2.5 w-28 text-center">عملیات</th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white">
-                        {pagedBatches.items.map((batch, idx) => {
-                          const c = ledgerCells(batch, idx);
-                          return (
-                            <tr key={batch.id} className={`group transition-colors ${c.editing ? 'bg-amber-50/50 outline outline-2 -outline-offset-2 outline-amber-300' : 'hover:bg-slate-50'}`}>
-                              <td className="p-2.5 text-center font-mono-num text-slate-600 font-semibold">{c.no}</td>
-                              <td className="p-2.5">{c.batchNo}</td>
-                              <td className="p-2.5 font-mono-num">{c.size}</td>
-                              <td className="p-2.5">{c.issue}</td>
-                              <td className="p-2.5">{c.ret}</td>
-                              <td className="p-2.5">{c.archive}</td>
-                              <td className="p-2.5">{c.deviation}</td>
-                              <td className="p-2.5">{c.reprocess}</td>
-                              <td className={`sticky end-0 border-s border-slate-200 p-2.5 text-center transition-colors ${c.editing ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50'}`}>{c.actions}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
+                            <dl className="grid grid-cols-3 gap-2">
+                              <div>
+                                <dt className="text-slate-600 mb-0.5">صدور</dt>
+                                <dd>{c.issue}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-slate-600 mb-0.5">برگشت</dt>
+                                <dd>{c.ret}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-slate-600 mb-0.5">بایگانی</dt>
+                                <dd>{c.archive}</dd>
+                              </div>
+                            </dl>
+                            <div>{c.deviation}</div>
+                            <div>{c.reprocess}</div>
+                            <div>{c.actions}</div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="hidden md:block overflow-x-auto table-scroll">
+                      <table className="table-ui border-collapse">
+                        <thead>
+                          <tr>
+                            <th scope="col" className="p-2.5 w-10 text-center">ردیف</th>
+                            {LEDGER_COLUMNS.map((c, i) => (
+                              <SortTh
+                                key={c.key}
+                                label={c.label}
+                                sortKey={c.key}
+                                sort={ledgerSort.sort}
+                                onSort={ledgerSort.onSort}
+                                // Compact flexible widths reduce horizontal scroll beside the sidebar
+                                className={`p-2.5 whitespace-normal [&_button]:whitespace-normal [&_button]:text-start ${['min-w-32', 'min-w-20', 'min-w-24', 'min-w-32', 'min-w-32', 'min-w-32', 'min-w-32'][i]}`}
+                              />
+                            ))}
+                            <th scope="col" className="sticky end-0 z-10 bg-slate-50 border-s border-slate-200 p-2.5 w-28 text-center">عملیات</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white">
+                          {pagedBatches.items.map((batch, idx) => {
+                            const c = ledgerCells(batch, idx);
+                            return (
+                              <tr key={batch.id} className={`group transition-colors ${c.editing ? 'bg-amber-50/50 outline outline-2 -outline-offset-2 outline-amber-300' : 'hover:bg-slate-50'}`}>
+                                <td className="p-2.5 text-center font-mono-num text-slate-600 font-semibold">{c.no}</td>
+                                <td className="p-2.5">{c.batchNo}</td>
+                                <td className="p-2.5 font-mono-num">{c.size}</td>
+                                <td className="p-2.5">{c.issue}</td>
+                                <td className="p-2.5">{c.ret}</td>
+                                <td className="p-2.5">{c.archive}</td>
+                                <td className="p-2.5">{c.deviation}</td>
+                                <td className="p-2.5">{c.reprocess}</td>
+                                <td className={`sticky end-0 border-s border-slate-200 p-2.5 text-center transition-colors ${c.editing ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50'}`}>{c.actions}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </ViewPanel>
+                )}
+              </AnimatePresence>
               <Pager
                 page={pagedBatches.page}
                 pageCount={pagedBatches.pageCount}

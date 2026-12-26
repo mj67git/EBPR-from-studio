@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { BellRing, FileCode2, FileUp, Settings } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import type { FormCodeKey, SopReference } from '../domain/formCodes';
@@ -11,6 +12,7 @@ import { SkeletonRows } from './ui/EmptyState';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { PageHeader } from './ui/PageHeader';
 import { Tabs } from './ui/Tabs';
+import { KeptTabPanel, ViewPanel } from './ui/MotionPanel';
 
 export type SettingsTab = 'FORM_CODES' | 'STAGE_ALERT' | 'INITIAL_LOAD';
 const TABS: SettingsTab[] = ['FORM_CODES', 'STAGE_ALERT', 'INITIAL_LOAD'];
@@ -63,26 +65,30 @@ export function SettingsView({ tabParam, onTab, onChanged }: { tabParam?: string
           { id: 'INITIAL_LOAD', label: 'ورود اولیه', icon: FileUp },
         ]}
       />
-      {error ? (
-        <ErrorNotice onRetry={load}>تنظیمات دریافت نشد. ({error})</ErrorNotice>
-      ) : !data ? (
-        <div className="card">
-          <SkeletonRows rows={6} columns={2} />
-        </div>
-      ) : (
-        <>
-          <div hidden={tab !== 'FORM_CODES'}>
-            <FormCodesSetting initial={{ formCodes: data.formCodes, sopReference: data.sopReference }} onChanged={changed} />
-          </div>
-          <div hidden={tab !== 'STAGE_ALERT'} className="space-y-4">
-            <StageAlertSetting initial={data.stageAlertDays} onChanged={changed} />
-            <QualityAlertSetting initial={data.qualityAlertDays} onChanged={changed} />
-          </div>
-          <div hidden={tab !== 'INITIAL_LOAD'}>
-            <InitialLoadSetting initial={data.initialLoadEnabled} since={data.initialLoadSince} onChanged={changed} />
-          </div>
-        </>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {error ? (
+          <ViewPanel key="error" panelKey="error">
+            <ErrorNotice onRetry={load}>تنظیمات دریافت نشد. ({error})</ErrorNotice>
+          </ViewPanel>
+        ) : !data ? (
+          <ViewPanel key="loading" panelKey="loading" className="card">
+            <SkeletonRows rows={6} columns={2} />
+          </ViewPanel>
+        ) : (
+          <ViewPanel key="loaded" panelKey="loaded">
+            <KeptTabPanel active={tab === 'FORM_CODES'} ariaLabel="کد فرم‌ها">
+              <FormCodesSetting initial={{ formCodes: data.formCodes, sopReference: data.sopReference }} onChanged={changed} />
+            </KeptTabPanel>
+            <KeptTabPanel active={tab === 'STAGE_ALERT'} ariaLabel="مهلت‌ها" className="space-y-4">
+              <StageAlertSetting initial={data.stageAlertDays} onChanged={changed} />
+              <QualityAlertSetting initial={data.qualityAlertDays} onChanged={changed} />
+            </KeptTabPanel>
+            <KeptTabPanel active={tab === 'INITIAL_LOAD'} ariaLabel="ورود اولیه">
+              <InitialLoadSetting initial={data.initialLoadEnabled} since={data.initialLoadSince} onChanged={changed} />
+            </KeptTabPanel>
+          </ViewPanel>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
